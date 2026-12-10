@@ -15,6 +15,31 @@
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
 
+    <string name="user_scripts_title">Custom scripts</string>
+    <string name="user_scripts_enable_all">Allow custom scripts</string>
+    <string name="user_scripts_help">Enabled scripts run in import order on the official remote page. Reopen the page to apply changes. Scripts can access the current remote page, so only import scripts you trust.</string>
+    <string name="user_scripts_unsupported">Update Android System WebView to use custom scripts.</string>
+    <string name="user_scripts_import">Import .js files</string>
+    <string name="user_scripts_import_url">Import from link</string>
+    <string name="user_scripts_url_hint">Script download URL</string>
+    <string name="user_scripts_url_help">Use a direct HTTPS link, such as a .user.js download from GitHub Releases.</string>
+    <string name="user_scripts_url_submit">Import</string>
+    <string name="user_scripts_url_invalid">Enter a valid HTTPS script download URL.</string>
+    <string name="user_scripts_url_invalid_script">The link did not return a valid script. Check that it points directly to a .js file.</string>
+    <string name="user_scripts_url_download_failed">Could not download the script. Check your connection and the link, then try again.</string>
+    <string name="user_scripts_url_downloading">Downloading script…</string>
+    <string name="user_scripts_empty">No scripts imported</string>
+    <string name="user_scripts_toggle_item">Enable %1$s</string>
+    <string name="user_scripts_delete_item">Delete %1$s</string>
+    <string name="user_scripts_delete_title">Delete script</string>
+    <string name="user_scripts_delete_message">Delete “%1$s”?</string>
+    <string name="user_scripts_delete_failed">Could not delete the script. Try again.</string>
+    <string name="user_scripts_imported">Imported %1$d script(s)</string>
+    <string name="user_scripts_import_partial">Imported %1$d, failed to import %2$d. %3$s</string>
+    <string name="user_scripts_invalid_file">Select a non-empty UTF-8 .js file.</string>
+    <string name="user_scripts_too_large">Each script must be no larger than %1$d MiB.</string>
+    <string name="user_scripts_io_error">Could not read or save the script. Try again.</string>
+
     <!-- List states -->
     <string name="empty_connections_title">Scan to connect</string>
     <string name="empty_connections_hint">Scan the QR code shown on your computer</string>

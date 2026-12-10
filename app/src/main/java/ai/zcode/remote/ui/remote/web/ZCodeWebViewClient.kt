@@ -71,6 +71,9 @@ class ZCodeWebViewClient(
         if (invalidated) return
         super.onPageFinished(view, url)
         view?.let { injectAntiMisoperation(it) }
+        if (url != null && UserScriptPage.matches(url)) {
+            view?.evaluateJavascript(StatusbarMobileLayout.script, null)
+        }
         // 详情页返回按钮同样在每次页面加载后注入：设置中心内是 SPA 导航，
         // 但长会话/切回工作区等操作可能触发整页加载，注入会随 DOM 重建丢失，
         // 仅依赖 openWorkspaceSettings 成功回调注入一次不够（实测用户进详情
@@ -1782,6 +1785,9 @@ class ZCodeWebViewClient(
                             if (dx < 35 && dy < 35 && duration < 450) {
                                 // 编辑器、终端与 Diff 差异视图内部由 Monaco / 浏览器原生处理触控，FastTouch 跳过合成避免干扰
                                 if (touchTarget.closest('.monaco-editor, .xterm, [class*="diff"], [data-slot="diff"], pre, code')) return;
+
+                                // 状态条的开关和卡片由脚本处理原生点击，避免额外合成导致切换两次。
+                                if (touchTarget.closest('.zusage-panel.zu-settings, .zusage-root, .zusage-tip-root, .zusage-panel.zu-sub-pop, .zu-more-panel')) return;
 
                                 // 2026-10-20 真机：引导页 label 会原生转发点击给内部复选框。
                                 // 对整张卡片合成 click 会先切换一次，稍后的原生点击再切回，

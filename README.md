@@ -94,6 +94,44 @@ ZCode Mobile App 对官方远程控制页面做了原生封装，用 App 容器�
 
 从连接列表回到桌面会保留后台远程页面；已开启的后台保活继续按设置运行。退出后重新启动 App 进入连接列表，进程被系统回收后也不会自动打开最近连接与会话；点击连接后进入远程页面。
 
+## 在手机上查看 ZCode 用量
+
+用量统计和状态栏由第三方项目提供。需要在手机远控对话中增加用量看板时，可以接入下面的项目。
+
+### [ZCode 用量状态栏](https://github.com/ByteRax/zcode-token-usage-statusbar)
+
+ZCode 用量状态栏项目提供了桌面插件和远程脚本。桌面插件收集并推送用量数据，脚本在对话输入框下方显示 Token 用量、上下文占比和生成速度。状态栏还提供会话累计用量、工具调用和子代理等明细。
+
+#### 如何安装
+
+ZCode Mobile App 已支持从 HTTPS 链接和本地 `.js` 文件导入用户脚本，操作步骤如下:
+
+1. **电脑端** 安装项目提供的桌面插件，在插件的「维护 → 移动端远程控制」开启「推送状态栏数据到远控页」。
+2. **App** 打开「设置 → 自定义脚本」，选择「从链接导入」并粘贴 [正式版脚本直链](https://github.com/ByteRax/zcode-token-usage-statusbar/releases/latest/download/zusage-mobile.user.js)，也可导入已下载的 `.js` 文件。
+
+具体可以参考: [桌面插件安装](https://github.com/ByteRax/zcode-token-usage-statusbar/blob/main/docs/user-guide.md#插件安装) · [远控脚本安装与使用](https://github.com/ByteRax/zcode-token-usage-statusbar/blob/main/docs/user-guide.md#移动端远程控制页面)
+
+#### 在 App 中启用和使用
+
+打开 App 的「设置 → 自定义脚本」，先开启「允许运行自定义脚本」，再开启列表中的 `zusage-mobile.user.js`。重新进入远控会话后，点击底部状态栏的统计项可查看明细。
+
+#### 界面示例
+
+对话截图中的聊天内容和统计数值均为示例。
+
+<table>
+  <tr>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-summary.png"><img src="images/readme/zmobile-script-chat-summary.png" alt="示例任务对话和底部的本轮用量、上下文占比与生成速度" width="100%"></a><br><b>对话与用量</b></td>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-project.png"><img src="images/readme/zmobile-script-chat-project.png" alt="示例任务对话和底部的今日用量、项目用量与子代理统计" width="100%"></a><br><b>对话与项目统计</b></td>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-tools.png"><img src="images/readme/zmobile-script-chat-tools.png" alt="示例任务对话以及展开的底部工具调用统计" width="100%"></a><br><b>对话与工具调用</b></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><b>会话累计</b><br><a href="images/zmobile-script-context.png"><img src="images/readme/zmobile-script-context.png" alt="会话累计弹层，显示 Token 用量和模型排行" width="100%"></a></td>
+    <td width="33%" align="center" valign="top"><b>生成速度</b><br><a href="images/zmobile-script-speed.png"><img src="images/readme/zmobile-script-speed.png" alt="生成速度弹层，显示当前读数和近十轮趋势" width="100%"></a></td>
+    <td width="33%" align="center" valign="top"><b>子代理</b><br><a href="images/zmobile-script-subagents.png"><img src="images/readme/zmobile-script-subagents.png" alt="子代理弹层的汇总界面" width="100%"></a></td>
+  </tr>
+</table>
+
 ## 常见问题
 
 **一直显示“等待桌面端确认配对”怎么办？**
