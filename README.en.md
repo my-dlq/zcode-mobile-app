@@ -39,6 +39,7 @@ The following screenshots show the current app on a real device. Click an image 
 - **Background Keep-Alive:** An optional foreground service and screen-off WakeLock reduce background disconnections, with guidance for battery optimization settings.
 - **Display Settings:** Supports immersive full-screen mode, a configurable top bar, and full-page scaling. The remote page's top-bar menu provides quick actions to enter or exit full-screen mode and hide the top bar. Includes Light, Dark, and Graphite themes.
 - **Page Adaptation:** Improves narrow-screen layouts for task lists, settings, and dialogs, adjusts conversation input text size, and reduces unwanted keyboard activation when opening project or model menus.
+- **Custom Scripts** Import and enable the third-party [ZCode Token Usage Statusbar](https://github.com/ByteRax/zcode-token-usage-statusbar) script to see token usage, context usage, and generation speed below remote conversations.
 - **Landscape Sidebar:** On tablets and landscape phones, a button to the left of the remote page navigation controls collapses or expands the task sidebar. This button is hidden in phone portrait mode.
 - **Mobile Interaction:** Handles Back actions by page level, keeps inputs clear of the keyboard, reduces accidental touches, and supports long-press text selection.
 - **Security Features:** Supports fingerprint authentication and pattern verification.
