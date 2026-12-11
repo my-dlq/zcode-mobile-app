@@ -2,14 +2,24 @@ package ai.zcode.remote.ui.remote.web
 
 import org.json.JSONObject
 
-/** 只覆盖远控页中状态条脚本的界面。样式独立于用户导入的脚本文件。 */
+/** 适配远控页中状态条脚本的界面与触摸，不修改导入的脚本文件。 */
 internal object StatusbarMobileLayout {
     private val css = """
         @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
+            /* 只缩小脚本自己的字号令牌，按钮的点击热区单独保留。 */
+            :is(.zusage-root, .zusage-tip-root, .zusage-panel, .zu-more-panel,
+                .zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip, .zu-tsb) {
+                --ui-font-size: 12px !important;
+                --zu-ui-fs-base: 12px !important;
+                --zu-ui-fs-sm: 11px !important;
+                --zu-ui-fs-xs: 10px !important;
+                -webkit-text-size-adjust: 100%;
+            }
+
             .zusage-panel.zu-settings[role="dialog"] {
                 width: calc(100vw - 16px) !important;
                 max-width: 620px !important;
-                height: min(720px, calc(100dvh - 16px)) !important;
+                height: min(640px, calc(100dvh - 16px)) !important;
                 max-height: calc(100dvh - 16px) !important;
                 top: 50% !important;
                 left: 50% !important;
@@ -17,8 +27,8 @@ internal object StatusbarMobileLayout {
             }
 
             .zusage-panel.zu-settings .zu-settings-head {
-                min-height: 48px;
-                padding: 4px 10px 4px 14px;
+                min-height: 44px;
+                padding: 2px 8px 2px 12px;
             }
             .zusage-panel.zu-settings .zu-settings-close {
                 min-width: 40px;
@@ -53,7 +63,7 @@ internal object StatusbarMobileLayout {
                 gap: 2px;
                 min-width: 0;
                 width: 100%;
-                min-height: 44px;
+                min-height: 38px;
                 height: auto;
                 padding: 5px 2px;
                 border-radius: 8px;
@@ -89,16 +99,17 @@ internal object StatusbarMobileLayout {
                 color: var(--zu-ui-c-accent, #3b82f6);
             }
             .zusage-panel.zu-settings .zu-settings-body {
-                padding: 12px 12px 16px;
+                padding: 8px 10px 12px;
                 scrollbar-gutter: auto;
-            }
-            .zusage-panel.zu-settings .zu-settings-body::-webkit-scrollbar {
-                width: 4px;
             }
 
             .zusage-panel.zu-settings label:has(> input[type="radio"]) {
                 box-sizing: border-box;
                 min-height: 38px;
+            }
+            .zusage-panel.zu-settings label:has(> input[type="checkbox"]) {
+                min-height: 36px;
+                touch-action: manipulation;
             }
             .zusage-panel.zu-settings input[type="checkbox"]:not(.zu-notes-body *) {
                 box-sizing: border-box;
@@ -132,25 +143,65 @@ internal object StatusbarMobileLayout {
                 min-width: 40px;
                 min-height: 36px;
             }
+            .zusage-root .zu-main .it {
+                min-height: 32px;
+                touch-action: manipulation;
+            }
 
             /* 弹层仍由脚本定位，限制尺寸后把滚动留在卡片内。 */
-            .zusage-tip-root.tip[role="tooltip"], .zusage-panel.zu-sub-pop {
+            .zusage-tip-root.tip[role="tooltip"], .zusage-panel.zu-sub-pop, .zusage-tps-tip {
+                --zcode-stat-card-height: min(72dvh, calc(100dvh - 76px));
                 box-sizing: border-box;
                 min-width: 0;
-                max-width: calc(100vw - 16px) !important;
-                max-height: calc(100dvh - 76px) !important;
+                max-width: calc(100vw - 24px) !important;
+                max-height: var(--zcode-stat-card-height) !important;
                 overscroll-behavior: contain;
             }
-            .zusage-tip-root.tip {
+            .zusage-tip-root.tip[role="tooltip"] {
+                padding: 6px 9px !important;
                 overflow: hidden !important;
             }
             .zusage-tip-root.tip[role="tooltip"] > .tbody {
                 box-sizing: border-box;
                 max-width: 100%;
-                max-height: calc(100dvh - 100px) !important;
+                max-height: calc(var(--zcode-stat-card-height) - 14px) !important;
                 overflow-x: hidden !important;
                 overflow-y: auto !important;
                 overscroll-behavior-y: contain;
+            }
+            .zusage-tps-tip.tip {
+                overflow-x: hidden;
+                overflow-y: auto;
+            }
+            :is(.zusage-tip-root, .zusage-tps-tip) .zu-sl-main {
+                font-size: 27px !important;
+                margin-top: 5px;
+            }
+            :is(.zusage-tip-root, .zusage-tps-tip) .zu-sl-unit {
+                font-size: 13px;
+            }
+
+            /* 精简模式也是桌面图例，固定五列会把长速度区间挤到相邻格。 */
+            :is(.zusage-tip-root.tip, .zusage-tps-tip) .zu-legend-grid:not(.zu-legend-inline) {
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+                gap: 5px 8px;
+            }
+            :is(.zusage-tip-root.tip, .zusage-tps-tip) .zu-legend-grid:not(.zu-legend-inline) .zu-legend-item {
+                gap: 4px;
+                padding: 3px 4px;
+            }
+            :is(.zusage-tip-root.tip, .zusage-tps-tip) .zu-legend-grid:not(.zu-legend-inline) .zu-legend-item > :last-child {
+                min-width: 0;
+                font-size: 11px;
+                line-height: 1.4;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+
+            /* 旧版精简卡在速度主体和摘要末尾各渲染一份相同的颜色对照。 */
+            .zusage-tps-tip:has(> .zu-stat-tip--speed > .zu-legend-grid:not(.zu-legend-inline))
+                > :is(.zu-legend-head, .zu-legend-grid) {
+                display: none;
             }
 
             .zusage-tip-root.tip .zu-speed-body .zu-sc-wrap:not(.wide) .zu-sc-plot {
@@ -167,6 +218,7 @@ internal object StatusbarMobileLayout {
                 min-height: 0;
             }
             .zusage-panel.zu-sub-pop .zu-spbody {
+                padding: 8px 10px;
                 overscroll-behavior-y: contain;
             }
             .zusage-panel.zu-sub-pop .zu-spnav-item {
@@ -187,6 +239,20 @@ internal object StatusbarMobileLayout {
 
             .zu-more-panel {
                 overscroll-behavior: contain;
+            }
+
+            /* 弹层本体与内部列表、图表都沿用已有的 overflow，只隐藏滚动条。 */
+            :is(.zusage-tip-root.tip[role="tooltip"], .zusage-panel, .zu-more-panel,
+                .zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip),
+            :is(.zusage-tip-root.tip[role="tooltip"], .zusage-panel, .zu-more-panel,
+                .zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip) * {
+                scrollbar-width: none !important;
+            }
+            :is(.zusage-tip-root.tip[role="tooltip"], .zusage-panel, .zu-more-panel,
+                .zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip)::-webkit-scrollbar,
+            :is(.zusage-tip-root.tip[role="tooltip"], .zusage-panel, .zu-more-panel,
+                .zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip) *::-webkit-scrollbar {
+                display: none !important;
             }
         }
 
@@ -248,6 +314,45 @@ internal object StatusbarMobileLayout {
             style.id = 'zcode-statusbar-mobile-style';
             style.textContent = ${JSONObject.quote(css)};
             (document.head || document.documentElement).appendChild(style);
+
+            // 首次触摸会在 click 前聚焦并打开速度卡，故在按下时记录旧开合态。
+            let openCompactEntry = null;
+            document.addEventListener('pointerdown', function(event) {
+                if (!event.isTrusted || !event.isPrimary) return;
+                const entry = event.pointerType === 'touch' && event.target.closest?.('.zu-tsb');
+                openCompactEntry = entry && document.querySelector('.zusage-tps-tip')?.offsetHeight ? entry : null;
+            }, true);
+            document.addEventListener('pointercancel', function(event) {
+                if (event.isPrimary) openCompactEntry = null;
+            }, true);
+            document.addEventListener('mouseenter', function(event) {
+                // 触摸兼容鼠标事件会排一个延迟悬停，导致刚点关的速度卡又弹回来。
+                if (event.sourceCapabilities?.firesTouchEvents && event.target.matches?.('.zu-tsb')) {
+                    event.stopPropagation();
+                }
+            }, true);
+            document.addEventListener('click', function(event) {
+                if (!event.isTrusted ||
+                    (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents)) return;
+                const entry = event.target.closest?.(
+                    '.zusage-root .zu-main .it[data-zu-key][tabindex="0"]:not([data-zu-key="system"]), .zu-tsb'
+                );
+                const closeCompact = entry && entry === openCompactEntry;
+                openCompactEntry = null;
+                if (!entry) return;
+                if (closeCompact) {
+                    // 复用脚本自身的 Escape 收起逻辑，范围仅限当前速度入口。
+                    entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+                    return;
+                }
+                const card = entry.matches('.zu-tsb')
+                    ? document.querySelector('.zusage-tps-tip')
+                    : document.getElementById(entry.getAttribute('aria-describedby'));
+                if (card?.offsetHeight) return;
+                // 入口仍保留焦点时手动触发已有的聚焦打开逻辑，免等悬停计时。
+                if (document.activeElement === entry) entry.blur();
+                entry.focus({ preventScroll: true });
+            }, true);
         })();
         """.trimIndent()
     }

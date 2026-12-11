@@ -1787,7 +1787,8 @@ class ZCodeWebViewClient(
                                 if (touchTarget.closest('.monaco-editor, .xterm, [class*="diff"], [data-slot="diff"], pre, code')) return;
 
                                 // 状态条的开关和卡片由脚本处理原生点击，避免额外合成导致切换两次。
-                                if (touchTarget.closest('.zusage-panel.zu-settings, .zusage-root, .zusage-tip-root, .zusage-panel.zu-sub-pop, .zu-more-panel')) return;
+                                if (touchTarget.closest('.zusage-panel, .zusage-root, .zusage-tip-root, .zu-more-panel, .zu-tsb, ' +
+                                    '.zusage-quota-tip, .zusage-rate-tip, .zusage-git-tip, .zusage-sysmon-tip')) return;
 
                                 // 2026-10-20 真机：引导页 label 会原生转发点击给内部复选框。
                                 // 对整张卡片合成 click 会先切换一次，稍后的原生点击再切回，
