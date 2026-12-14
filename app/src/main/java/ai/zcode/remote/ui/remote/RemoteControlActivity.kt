@@ -988,7 +988,7 @@ class RemoteControlActivity : BaseActivity() {
                     'div[data-slot="popover-content"][data-state="open"], ' +
                     'div[data-slot="hover-card-content"][data-state="open"], ' +
                     'div[role="dialog"][data-state="open"], div.zu-settings.zusage-panel.open[role="dialog"], ' +
-                    '.zusage-tip-root[role="tooltip"], .zusage-panel.zu-sub-pop.open, .zu-more-panel.open'
+                    '.zusage-tip-root[role="tooltip"], .zusage-tps-tip, .zusage-panel.zu-sub-pop.open, .zu-more-panel.open'
                 )).find(isVisible);
                 if (openPopup) return 'dismiss-popup';
 
