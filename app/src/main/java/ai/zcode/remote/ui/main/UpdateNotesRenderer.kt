@@ -16,6 +16,7 @@ import io.noties.markwon.ext.tables.TableAwareMovementMethod
 import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.ext.tasklist.TaskListPlugin
 import io.noties.markwon.movement.MovementMethodPlugin
+import org.commonmark.node.Node
 
 /** 更新说明只生成原生文本样式，不执行 HTML 或自动加载远程图片。 */
 internal object UpdateNotesRenderer {
@@ -38,6 +39,10 @@ internal object UpdateNotesRenderer {
             // 链接点击和原有的长说明滚动共用 MovementMethod，表格内链接也能响应。
             .usePlugin(MovementMethodPlugin.create(TableAwareMovementMethod.create()))
             .usePlugin(object : AbstractMarkwonPlugin() {
+                override fun beforeRender(node: Node) {
+                    node.accept(UpdateNotesLinks)
+                }
+
                 override fun configureTheme(builder: MarkwonTheme.Builder) {
                     builder.linkColor(primary)
                         .codeTextColor(textColor)

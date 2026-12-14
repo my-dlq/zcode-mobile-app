@@ -3,6 +3,7 @@ package ai.zcode.remote.ui.main
 import ai.zcode.remote.R
 import ai.zcode.remote.data.model.UpdateInfo
 import ai.zcode.remote.data.repository.AppSettingsRepository
+import ai.zcode.remote.ui.remote.ForegroundAppRule
 import ai.zcode.remote.ui.settings.SettingsActivity
 import ai.zcode.remote.utils.ThemeHelper
 import android.app.Activity
@@ -14,6 +15,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.text.Spanned
 import android.text.style.ClickableSpan
+import android.text.style.URLSpan
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
@@ -23,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.material.color.MaterialColors
 import org.junit.Assert.*
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -30,6 +33,9 @@ import java.io.File
 /** 使用独立 debug 包验证真实更新弹窗，不访问下载或安装接口。 */
 @RunWith(AndroidJUnit4::class)
 class UpdateDialogMarkdownTest {
+    @get:Rule
+    val foreground = ForegroundAppRule()
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
 
@@ -80,6 +86,45 @@ class UpdateDialogMarkdownTest {
         withDialog("修复通知提醒，支持直接覆盖安装。") { _, view ->
             assertEquals("修复通知提醒，支持直接覆盖安装。", view.text.toString())
         }
+    }
+
+    @Test fun releaseLinksShowOnlyLabelsAndRespondToTouch() = withDialog("""
+        - 支持第三方 [[ZCode 用量状态栏](https://github.com/ByteRax/zcode-token-usage-statusbar)](https://github.com/ByteRax/zcode-token-usage-statusbar)。
+        - 感谢 [@pppetertao](https://github.com/pppetertao)。
+        - [Issue #10]\(https\://github.com/my-dlq/zcode-mobile-app/issues/10)
+        - [[使用说明](https://github.com/my-dlq/zcode-mobile-app#%E7%94%A8%E9%87%8F)](https://github.com/my-dlq/zcode-mobile-app#用量)
+        - **完整变更记录**：[v0.3.6...v0.3.7](https://github.com/my-dlq/zcode-mobile-app/compare/v0.3.6...v0.3.7)
+    """.trimIndent()) { _, view ->
+        val filter = IntentFilter(Intent.ACTION_VIEW).apply { addDataScheme("https") }
+        val monitor = instrumentation.addMonitor(filter, Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null), true)
+        try {
+            val location = IntArray(2)
+            instrumentation.runOnMainSync {
+                val text = view.text as Spanned
+                val links = text.getSpans(0, text.length, URLSpan::class.java).sortedBy { text.getSpanStart(it) }
+                assertEquals(listOf("ZCode 用量状态栏", "@pppetertao", "Issue #10", "使用说明", "v0.3.6...v0.3.7"),
+                    links.map { text.toString().substring(text.getSpanStart(it), text.getSpanEnd(it)) })
+                assertFalse(text.contains("https://"))
+                assertFalse(text.contains("["))
+                assertEquals("https://github.com/my-dlq/zcode-mobile-app/issues/10", links[2].url)
+                assertEquals("https://github.com/my-dlq/zcode-mobile-app#%E7%94%A8%E9%87%8F", links[3].url)
+                // 真实点按第一项链接，验证弹窗的滚动容器没有吞掉触摸事件。
+                val offset = text.getSpanStart(links.first()) + 1
+                val line = view.layout.getLineForOffset(offset)
+                view.getLocationOnScreen(location)
+                location[0] += view.totalPaddingLeft + view.layout.getPrimaryHorizontal(offset).toInt()
+                location[1] += view.totalPaddingTop + (view.layout.getLineTop(line) + view.layout.getLineBottom(line)) / 2
+            }
+            val down = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, location[0].toFloat(), location[1].toFloat(), 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                instrumentation.sendPointerSync(event)
+                event.recycle()
+            }
+            instrumentation.waitForIdleSync()
+            assertEquals(1, monitor.hits)
+        } finally { instrumentation.removeMonitor(monitor) }
     }
 
     @Test fun linksOnlyLaunchWebAddresses() = withDialog(
