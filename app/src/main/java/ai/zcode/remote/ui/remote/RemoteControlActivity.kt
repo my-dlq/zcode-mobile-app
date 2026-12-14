@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.ConnectivityManager
@@ -32,6 +33,7 @@ import androidx.webkit.ScriptHandler
 import ai.zcode.remote.R
 import ai.zcode.remote.data.repository.AppSettingsRepository
 import ai.zcode.remote.data.repository.ConnectionRepository
+import ai.zcode.remote.data.repository.UserScriptRepository
 import ai.zcode.remote.data.model.RemoteConnection
 import ai.zcode.remote.data.model.ConnectionLoginSpace
 import ai.zcode.remote.ui.remote.web.ConnectionWebProfile
@@ -48,6 +50,7 @@ import ai.zcode.remote.ui.remote.event.TaskEventBridge
 import ai.zcode.remote.ui.remote.event.TaskNotifier
 import ai.zcode.remote.ui.remote.web.ZCodeWebChromeClient
 import ai.zcode.remote.ui.remote.web.ZCodeWebViewClient
+import ai.zcode.remote.ui.remote.web.UserScriptInjection
 import ai.zcode.remote.ui.settings.SettingsActivity
 import ai.zcode.remote.utils.ImmersiveHelper
 import ai.zcode.remote.utils.ToastUtils
@@ -106,6 +109,11 @@ class RemoteControlActivity : BaseActivity() {
     private lateinit var eventBridge: TaskEventBridge
     private var eventBridgeAlive = false
     private var eventCaptureScript: ScriptHandler? = null
+    private val scriptRepository by lazy { UserScriptRepository.getInstance(this) }
+    private val userScriptInjection by lazy { UserScriptInjection(scriptRepository) }
+    private val scriptSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refreshForegroundSessionId(checkDeletedScripts = true)
+    }
     private lateinit var networkCallback: ConnectivityManager.NetworkCallback
     private val handler = Handler(Looper.getMainLooper())
     private val claimDialogs by lazy {
@@ -400,6 +408,8 @@ class RemoteControlActivity : BaseActivity() {
     /** 注册任务事件桥并在每次页面加载后注入捕获脚本（SPA 导航可能重建 window）。 */
     private fun setupEventCapture() {
         if (!requireWebPage()) return
+        // 连接切换时先撤销用户脚本，保证它们仍在通知脚本之后注册。
+        userScriptInjection.reset()
         ensureNotificationPermission()
         if (::eventBridge.isInitialized) {
             eventBridge.dispose()
@@ -882,7 +892,7 @@ class RemoteControlActivity : BaseActivity() {
 
         dialog.onRefreshListener = refresh@ {
             if (!requireWebPage()) return@refresh
-            binding.webView.reload()
+            reloadPage()
             ToastUtils.show(this, getString(R.string.toast_reconnecting))
         }
 
@@ -909,7 +919,7 @@ class RemoteControlActivity : BaseActivity() {
         dialog.onClearCacheListener = clearCache@ {
             if (!requireWebPage()) return@clearCache
             binding.webView.clearCache(true)
-            binding.webView.reload()
+            reloadPage()
             ToastUtils.show(this, getString(R.string.toast_cache_cleared))
         }
 
@@ -977,7 +987,8 @@ class RemoteControlActivity : BaseActivity() {
                     'div[role="menu"][data-state="open"], div[role="listbox"][data-state="open"], ' +
                     'div[data-slot="popover-content"][data-state="open"], ' +
                     'div[data-slot="hover-card-content"][data-state="open"], ' +
-                    'div[role="dialog"][data-state="open"]'
+                    'div[role="dialog"][data-state="open"], div.zu-settings.zusage-panel.open[role="dialog"], ' +
+                    '.zusage-tip-root[role="tooltip"], .zusage-panel.zu-sub-pop.open, .zu-more-panel.open'
                 )).find(isVisible);
                 if (openPopup) return 'dismiss-popup';
 
@@ -1189,7 +1200,22 @@ class RemoteControlActivity : BaseActivity() {
         pendingSessionJump?.let { handler.removeCallbacks(it) }
         pendingSessionJump = null
         val headers = mapOf("Accept-Language" to "zh-CN,zh;q=0.9")
-        binding.webView.loadUrl(url, headers)
+        val webView = binding.webView
+        userScriptInjection.prepare(webView, url) {
+            if (!isWebPageAvailable()) return@prepare
+            pageLoading = true
+            webView.loadUrl(url, headers)
+        }
+    }
+
+    private fun reloadPage(restoreTaskId: String = "") {
+        val webView = binding.webView
+        userScriptInjection.prepare(webView, webView.url ?: targetUrl) {
+            if (!isWebPageAvailable()) return@prepare
+            if (pendingTaskId.isEmpty()) pendingTaskId = restoreTaskId
+            pageLoading = true
+            webView.reload()
+        }
     }
 
     private fun registerNetworkCallback() {
@@ -1423,7 +1449,8 @@ class RemoteControlActivity : BaseActivity() {
         loginNoticeResumed = true
         refreshLoginNotice()
         claimDialogs.setVisible(true)
-        refreshForegroundSessionId()
+        scriptRepository.observe(scriptSettingsListener)
+        refreshForegroundSessionId(checkDeletedScripts = true)
         handler.postDelayed(foregroundSessionTick, FOREGROUND_SESSION_TICK_MS)
 
         // 从原生设置页返回时按最新「页面缩放」重注视口（onCreate 时页面尚未加载，
@@ -1451,6 +1478,7 @@ class RemoteControlActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
+        scriptRepository.stopObserving(scriptSettingsListener)
         loginNoticeResumed = false
         loginNoticePageGeneration++
         loginNoticeProbePending = false
@@ -1480,7 +1508,7 @@ class RemoteControlActivity : BaseActivity() {
     }
 
     /** 提取当前前台会话 ID 并更新全局（供 TaskNotifier 判断是否抑制通知）。 */
-    private fun refreshForegroundSessionId() {
+    private fun refreshForegroundSessionId(checkDeletedScripts: Boolean = false) {
         if (!isWebPageAvailable()) return
         if (Build.VERSION.SDK_INT >= 17 && isDestroyed) return
         binding.webView.evaluateJavascript("""
@@ -1493,11 +1521,14 @@ class RemoteControlActivity : BaseActivity() {
                 return '';
             })()
         """.trimIndent()) { result ->
-            if (!isWebPageAvailable()) return@evaluateJavascript
+            if (!isWebPageAvailable() || !foregroundSessionVisible.get()) return@evaluateJavascript
             val taskId = result?.trim('"')?.trim() ?: ""
             foregroundSessionId.set(taskId)
-            if (taskId.isNotBlank() && taskId == pendingTaskId) pendingTaskId = ""
+            if (!pageLoading && taskId.isNotBlank() && taskId == pendingTaskId) pendingTaskId = ""
             if (!isFinishing && !isDestroyed) claimDialogs.setInConversation(taskId.isNotBlank())
+            if (checkDeletedScripts && userScriptInjection.hasDeletedScripts(binding.webView.url.orEmpty())) {
+                reloadPage(restoreTaskId = taskId)
+            }
         }
     }
 
@@ -1580,6 +1611,7 @@ class RemoteControlActivity : BaseActivity() {
         authorizationWindow = null
         webViewDisposed = true
         webViewReady = false
+        userScriptInjection.dispose()
         if (::workspaceSidebar.isInitialized) workspaceSidebar.dispose()
         if (::customWebViewClient.isInitialized) customWebViewClient.invalidate()
         pendingSessionJump?.let { handler.removeCallbacks(it) }

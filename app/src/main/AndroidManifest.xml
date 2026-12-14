@@ -96,6 +96,11 @@
             android:exported="false"
             android:theme="@style/Theme.ZCodeRemote" />
 
+        <activity
+            android:name=".ui.settings.UserScriptSettingsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.ZCodeRemote" />
+
         <!-- 通知管理设置 -->
         <activity
             android:name=".ui.settings.NotificationSettingsActivity"

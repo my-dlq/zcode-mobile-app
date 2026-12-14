@@ -49,6 +49,9 @@ class SettingsActivity : BaseActivity() {
         binding.rowNotification.setOnClickListener {
             NotificationSettingsActivity.start(this)
         }
+        binding.rowUserScripts.setOnClickListener {
+            UserScriptSettingsActivity.start(this)
+        }
         binding.rowSecurity.setOnClickListener {
             SecuritySettingsActivity.start(this)
         }

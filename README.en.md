@@ -39,6 +39,7 @@ The following screenshots show the current app on a real device. Click an image 
 - **Background Keep-Alive:** An optional foreground service and screen-off WakeLock reduce background disconnections, with guidance for battery optimization settings.
 - **Display Settings:** Supports immersive full-screen mode, a configurable top bar, and full-page scaling. The remote page's top-bar menu provides quick actions to enter or exit full-screen mode and hide the top bar. Includes Light, Dark, and Graphite themes.
 - **Page Adaptation:** Improves narrow-screen layouts for task lists, settings, and dialogs, adjusts conversation input text size, and reduces unwanted keyboard activation when opening project or model menus.
+- **Custom Scripts** Import and enable the third-party [ZCode Token Usage Statusbar](https://github.com/ByteRax/zcode-token-usage-statusbar) script to see token usage, context usage, and generation speed below remote conversations.
 - **Landscape Sidebar:** On tablets and landscape phones, a button to the left of the remote page navigation controls collapses or expands the task sidebar. This button is hidden in phone portrait mode.
 - **Mobile Interaction:** Handles Back actions by page level, keeps inputs clear of the keyboard, reduces accidental touches, and supports long-press text selection.
 - **Security Features:** Supports fingerprint authentication and pattern verification.
@@ -92,6 +93,46 @@ The remote page's top-bar menu also provides quick full-screen and hide-top-bar 
 Use the button at the upper left of the remote page to collapse or expand the landscape task sidebar. The system Back button does not toggle it.
 
 Returning to the phone's home screen from the connection list retains the remote page in the background, and background keep-alive continues according to your settings. Restarting the app after exiting opens the connection list, including after Android has reclaimed the process. Tap a connection to open its remote page.
+
+## View ZCode Usage on Mobile
+
+A third-party project provides the usage statistics and status bar. Use the project below to add a usage bar to remote conversations on your phone.
+
+### [ZCode Token Usage Statusbar](https://github.com/ByteRax/zcode-token-usage-statusbar)
+
+#### Overview
+
+The project provides a desktop plugin that collects and sends usage data, and a remote-page script that displays token usage, context-window usage, and generation speed below the chat input. The bar also provides details such as session totals, tool calls, and subagent stats.
+
+#### Installation and Import
+
+ZCode Mobile App can import custom scripts from HTTPS links and local `.js` files.
+
+1. **Desktop.** Install the desktop plugin and enable status bar data push under **Maintenance → Mobile Remote Control** in the plugin settings.
+2. **App.** Open **Settings → Custom scripts**, choose **Import from link**, and paste the [release script URL](https://github.com/ByteRax/zcode-token-usage-statusbar/releases/latest/download/zusage-mobile.user.js). You can also import a downloaded `.js` file.
+
+For details, see the upstream guides for [desktop plugin installation](https://github.com/ByteRax/zcode-token-usage-statusbar/blob/main/docs/user-guide.md#插件安装) and [remote script setup and usage](https://github.com/ByteRax/zcode-token-usage-statusbar/blob/main/docs/user-guide.md#移动端远程控制页面).
+
+#### Enable and Use in the App
+
+In the app, open **Settings → Custom scripts** and turn on **Allow custom scripts**. Reopen the remote session and tap an item in the bottom status bar for details.
+
+#### Screenshots
+
+The conversation screenshots use sample messages and usage figures.
+
+<table>
+  <tr>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-summary.png"><img src="images/readme/zmobile-script-chat-summary.png" alt="Example task conversation with turn usage, context usage, and generation speed in the bottom bar" width="100%"></a><br><b>Conversation and Usage</b></td>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-project.png"><img src="images/readme/zmobile-script-chat-project.png" alt="Example task conversation with daily, project, and subagent statistics in the bottom bar" width="100%"></a><br><b>Conversation and Project Stats</b></td>
+    <td width="33%" align="center"><a href="images/zmobile-script-chat-tools.png"><img src="images/readme/zmobile-script-chat-tools.png" alt="Example task conversation with an open tool usage popover above the bottom bar" width="100%"></a><br><b>Conversation and Tool Calls</b></td>
+  </tr>
+  <tr>
+    <td width="33%" align="center" valign="top"><b>Session Usage</b><br><a href="images/zmobile-script-context.png"><img src="images/readme/zmobile-script-context.png" alt="Session usage popover with token totals and model rankings" width="100%"></a></td>
+    <td width="33%" align="center" valign="top"><b>Generation Speed</b><br><a href="images/zmobile-script-speed.png"><img src="images/readme/zmobile-script-speed.png" alt="Generation speed popover with the current rate and a chart of the last ten turns" width="100%"></a></td>
+    <td width="33%" align="center" valign="top"><b>Subagents</b><br><a href="images/zmobile-script-subagents.png"><img src="images/readme/zmobile-script-subagents.png" alt="Subagent summary popover" width="100%"></a></td>
+  </tr>
+</table>
 
 ## Frequently Asked Questions
 
