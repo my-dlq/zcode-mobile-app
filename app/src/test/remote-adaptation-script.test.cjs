@@ -104,9 +104,11 @@ function backHarness(kind) {
   const settingsBack = el({ 'aria-label': '返回工作区', 'data-testid': 'settings-back-button' }, kind === 'hidden-settings' ? hiddenParent : null);
   settingsBack.click = () => settingClicks++;
   const popup = el();
+  const compactCard = el({}, kind === 'hidden-compact' ? hiddenParent : null);
   const document = { body: { innerText: '' }, getElementById: () => null,
     querySelector: () => null,
     querySelectorAll(s) {
+      if (kind.includes('compact') && s.includes('.zusage-tps-tip')) return [compactCard];
       if (s.includes('role="menu"')) return kind === 'popup' ? [popup] : [];
       if (s.includes('settings-back-button')) return kind.includes('settings') ? [settingsBack] : [];
       if (s === 'button, a, div[role="button"], span[role="button"]') return [device];
@@ -128,6 +130,10 @@ test('明确设置返回仍有效，后台隐藏的设置返回不可命中', ()
 });
 test('打开菜单时先关闭菜单，不触发页面返回', () => {
   assert.deepEqual(backHarness('popup'), { result: 'dismiss-popup', deviceClicks: 0, settingClicks: 0 });
+});
+test('返回优先收起精简统计卡，隐藏的卡片不拦截返回', () => {
+  assert.equal(backHarness('compact').result, 'dismiss-popup');
+  assert.equal(backHarness('hidden-compact').result, 'finish');
 });
 test('远程菜单直接返回连接列表并保留后台远程页', () => {
   const listener = activity.match(/menuBinding\.menuItemConnectionList\.setOnClickListener\s*\{([^}]+)\}/)?.[1];
