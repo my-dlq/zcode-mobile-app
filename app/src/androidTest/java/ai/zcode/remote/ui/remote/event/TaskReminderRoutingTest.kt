@@ -4,6 +4,7 @@ import ai.zcode.remote.data.model.TaskReminderProfile
 import ai.zcode.remote.data.model.TaskReminderTone
 import ai.zcode.remote.data.model.TaskReminderType
 import ai.zcode.remote.data.repository.AppSettingsRepository
+import ai.zcode.remote.ui.remote.ForegroundAppRule
 import ai.zcode.remote.ui.remote.event.TaskEventParser.TaskEvent
 import ai.zcode.remote.ui.settings.NotificationTonePicker
 import android.app.Notification
@@ -17,6 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.UUID
@@ -25,6 +27,9 @@ import java.util.UUID
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = 26)
 class TaskReminderRoutingTest {
+    @get:Rule
+    val foreground = ForegroundAppRule()
+
     @Test
     fun postsEachTaskTypeToItsOwnChannel() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext

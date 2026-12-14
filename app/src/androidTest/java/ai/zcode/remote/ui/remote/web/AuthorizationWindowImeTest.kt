@@ -8,23 +8,26 @@ import android.text.InputType
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputMethodManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
-import android.widget.LinearLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
 import ai.zcode.remote.R
 import ai.zcode.remote.data.model.ConnectionLoginSpace
+import ai.zcode.remote.ui.remote.ForegroundAppRule
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayInputStream
@@ -35,6 +38,9 @@ import java.util.concurrent.atomic.AtomicReference
 
 @RunWith(AndroidJUnit4::class)
 class AuthorizationWindowImeTest {
+    @get:Rule
+    val foreground = ForegroundAppRule()
+
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
     @Test
@@ -50,23 +56,17 @@ class AuthorizationWindowImeTest {
         assertEquals("transport is hidden after fallback", View.INVISIBLE, onMain { transport.visibility })
         assertTrue("authorization WebView is attached to the Activity Window", onMain { visible.isAttachedToWindow })
 
-        // Legacy transport behavior is diagnostic only; it can vary across WebView/device versions.
-        val transportResult = runCatching { enterText(transport) }.getOrNull()
-        val visibleResult = enterText(visible)
-        assertEquals("visible authorization WebView IME", "abcde", visibleResult)
-        android.util.Log.i(TAG, "IME A/B transport=${transportResult ?: "unavailable"}, visible=$visibleResult")
+        // 隐藏的中转窗口只有 1 像素，向它发送触摸会误点可见页面。
+        assertFalse(onMain { transport.hasFocus() })
+        assertEquals("授权窗口输入", "abcde", enterText(visible))
     }
 
     private fun withFixture(openPopup: Boolean, test: (AuthorizationImeFixtureActivity) -> Unit) {
-        val component = android.content.ComponentName(
-            instrumentation.targetContext,
-            AuthorizationImeFixtureActivity::class.java,
-        )
-        val activity = instrumentation.startActivitySync(
-            Intent().setComponent(component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        ) as AuthorizationImeFixtureActivity
+        org.junit.Assume.assumeTrue("WebView profiles are required", ConnectionWebProfile.isSupported())
+        val intent = Intent(instrumentation.targetContext, AuthorizationImeFixtureActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val activity = instrumentation.startActivitySync(intent) as AuthorizationImeFixtureActivity
         try {
-            org.junit.Assume.assumeTrue("WebView profiles are required", ConnectionWebProfile.isSupported())
             onMain {
                 val context = android.view.ContextThemeWrapper(instrumentation.targetContext, R.style.Theme_ZCodeRemote)
                 val root = activity.content
@@ -83,24 +83,11 @@ class AuthorizationWindowImeTest {
                     setSupportMultipleWindows(openPopup)
                 }
                 root.addView(opener, FrameLayout.LayoutParams(-1, -1))
-                lateinit var controller: AuthorizationWindowController
-                controller = AuthorizationWindowController(
-                    root,
-                    space,
-                    wrapClient = { original ->
-                        FixtureClient(original) {
-                            controller.authorizationView
-                                ?.takeIf { it !== controller.transportView }
-                                ?.let { activity.authorization = it }
-                        }
-                    },
+                val controller = AuthorizationWindowController(
+                    root, space, wrapClient = ::FixtureClient,
                 ) { !activity.isFinishing && !activity.isDestroyed }
                 activity.closeController = { controller.close() }
-                opener.webViewClient = object : WebViewClient() {
-                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) = fixtureResponse(request?.url)
-                    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
-                    override fun shouldInterceptRequest(view: WebView?, url: String?) = fixtureResponse(url?.let(Uri::parse))
-                }
+                opener.webViewClient = FixtureClient(WebViewClient())
                 opener.webChromeClient = object : android.webkit.WebChromeClient() {
                     override fun onCreateWindow(
                         view: WebView?, isDialog: Boolean, isUserGesture: Boolean,
@@ -109,18 +96,28 @@ class AuthorizationWindowImeTest {
                         if (view == null || resultMsg == null || !controller.open(view, resultMsg)) return false
                         val transport = requireNotNull(controller.transportView)
                         activity.transport = transport
-                        val original = WebViewCompat.getWebViewClient(transport)
-                        transport.webViewClient = FixtureClient(original) {
-                            val display = controller.authorizationView
-                            if (display != null && display !== transport && activity.authorization !== display) {
-                                activity.authorization = display
-                                display.webViewClient = FixtureClient(WebViewCompat.getWebViewClient(display)) { }
+                        // 控制器添加可见窗口后立即加载授权地址，必须在 addView 内同步接管首次请求。
+                        val parent = transport.parent as ViewGroup
+                        parent.setOnHierarchyChangeListener(object : ViewGroup.OnHierarchyChangeListener {
+                            override fun onChildViewAdded(parent: View, child: View) {
+                                if (child is WebView && child === controller.authorizationView) {
+                                    child.webViewClient = FixtureClient(WebViewCompat.getWebViewClient(child))
+                                    activity.authorization = child
+                                }
                             }
-                        }
+
+                            override fun onChildViewRemoved(parent: View, child: View) = Unit
+                        })
                         return true
                     }
                 }
-                opener.loadDataWithBaseURL(OPENER_URL, if (openPopup) OPENER_HTML else INPUT_HTML, "text/html", "UTF-8", null)
+                // loadDataWithBaseURL 的历史地址可能是 about:blank，导致授权来源校验失败。
+                // 通过本地拦截加载真实格式的远控地址，保留控制器的来源校验。
+                if (openPopup) {
+                    opener.loadUrl(OPENER_URL)
+                } else {
+                    opener.loadDataWithBaseURL(OPENER_URL, INPUT_HTML, "text/html", "UTF-8", null)
+                }
             }
             val opener = requireNotNull(activity.opener)
             awaitCondition("opener static page did not load") {
@@ -128,7 +125,7 @@ class AuthorizationWindowImeTest {
                     evaluate(opener, "document.getElementById('ime-fixture') !== null") == "true"
             }
             if (openPopup) {
-                awaitCondition("OAuth authorization view was not created") { activity.authorization != null }
+                awaitCondition("OAuth authorization view was not created") { onMain { activity.authorization != null } }
                 val visible = requireNotNull(activity.authorization)
                 awaitCondition("authorization static page did not load") {
                     evaluate(visible, "document.getElementById('ime-fixture') !== null") == "true"
@@ -140,21 +137,12 @@ class AuthorizationWindowImeTest {
         }
     }
 
-    private class FixtureClient(
-        private val original: WebViewClient,
-        private val afterNavigation: () -> Unit,
-    ) : WebViewClient() {
-        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-            val blocked = original.shouldOverrideUrlLoading(view, request)
-            afterNavigation()
-            return blocked
-        }
-        @Suppress("OVERRIDE_DEPRECATION")
-        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-            val blocked = original.shouldOverrideUrlLoading(view, url)
-            afterNavigation()
-            return blocked
-        }
+    private class FixtureClient(private val original: WebViewClient) : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?) =
+            original.shouldOverrideUrlLoading(view, request)
+        @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+        override fun shouldOverrideUrlLoading(view: WebView?, url: String?) =
+            original.shouldOverrideUrlLoading(view, url)
         override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?) = fixtureResponse(request?.url)
         @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
         override fun shouldInterceptRequest(view: WebView?, url: String?) = fixtureResponse(url?.let(Uri::parse))
@@ -165,8 +153,22 @@ class AuthorizationWindowImeTest {
     }
 
     private fun enterText(webView: WebView): String {
-        awaitCondition("fixture input is missing") { evaluate(webView, "document.getElementById('ime-fixture') !== null") == "true" }
-        val center = JSONArray(evaluate(webView, "(function(){var r=document.getElementById('ime-fixture').getBoundingClientRect();return JSON.stringify([r.left+r.width/2,r.top+r.height/2])})()"))
+        awaitCondition("输入窗口尚未就绪") {
+            onMain { webView.isShown && webView.hasWindowFocus() && webView.isLaidOut }
+        }
+        instrumentation.waitForIdleSync()
+        // 网页返回 CSS 像素，触摸事件需要屏幕物理像素。先换算视口内的坐标，再加窗口偏移。
+        val center = JSONArray(evaluate(webView, """
+            (function() {
+                const r = document.getElementById('ime-fixture').getBoundingClientRect();
+                const viewport = window.visualViewport;
+                const scale = devicePixelRatio * (viewport ? viewport.scale : 1);
+                return JSON.stringify([
+                    (r.left + r.width / 2 - (viewport ? viewport.offsetLeft : 0)) * scale,
+                    (r.top + r.height / 2 - (viewport ? viewport.offsetTop : 0)) * scale
+                ]);
+            })()
+        """.trimIndent()))
         val xy = IntArray(2)
         onMain { webView.getLocationOnScreen(xy) }
         val x = xy[0] + center.getDouble(0).toFloat()
@@ -179,6 +181,9 @@ class AuthorizationWindowImeTest {
             source = InputDevice.SOURCE_TOUCHSCREEN
         })
         awaitCondition("touch did not focus the HTML input") { evaluate(webView, "document.activeElement.id") == "ime-fixture" }
+        awaitCondition("输入法尚未连接到可见网页") {
+            onMain { webView.context.getSystemService(InputMethodManager::class.java).isActive(webView) }
+        }
         val editorInfo = EditorInfo()
         val connection = onMain { webView.onCreateInputConnection(editorInfo) }
         assertNotNull("WebView must provide an InputConnection", connection)
@@ -217,7 +222,6 @@ class AuthorizationWindowImeTest {
     }
 
     companion object {
-        private const val TAG = "AuthorizationWindowImeTest"
         private const val TIMEOUT = 15L
         private const val CALLBACK = "https://zcode.z.ai/api/v1/oauth/cli/callback/zai"
         private const val OPENER_URL = "https://zcode.z.ai/remote/v4?fixture=ime"
