@@ -117,6 +117,17 @@
                 android:textColor="?attr/zcTextMuted"
                 android:textSize="14sp" />
 
+            <TextView
+                android:id="@+id/tvImported"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:layout_marginStart="4dp"
+                android:text="@string/user_scripts_imported_title"
+                android:textColor="?attr/zcTextSecondary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
             <LinearLayout
                 android:id="@+id/scriptList"
                 android:layout_width="match_parent"

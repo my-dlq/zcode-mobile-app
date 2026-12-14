@@ -8,6 +8,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.net.ConnectivityManager
@@ -108,8 +109,10 @@ class RemoteControlActivity : BaseActivity() {
     private lateinit var eventBridge: TaskEventBridge
     private var eventBridgeAlive = false
     private var eventCaptureScript: ScriptHandler? = null
-    private val userScriptInjection by lazy {
-        UserScriptInjection(UserScriptRepository.getInstance(this))
+    private val scriptRepository by lazy { UserScriptRepository.getInstance(this) }
+    private val userScriptInjection by lazy { UserScriptInjection(scriptRepository) }
+    private val scriptSettingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        refreshForegroundSessionId(checkDeletedScripts = true)
     }
     private lateinit var networkCallback: ConnectivityManager.NetworkCallback
     private val handler = Handler(Looper.getMainLooper())
@@ -1205,10 +1208,13 @@ class RemoteControlActivity : BaseActivity() {
         }
     }
 
-    private fun reloadPage() {
+    private fun reloadPage(restoreTaskId: String = "") {
         val webView = binding.webView
         userScriptInjection.prepare(webView, webView.url ?: targetUrl) {
-            if (isWebPageAvailable()) webView.reload()
+            if (!isWebPageAvailable()) return@prepare
+            if (pendingTaskId.isEmpty()) pendingTaskId = restoreTaskId
+            pageLoading = true
+            webView.reload()
         }
     }
 
@@ -1443,7 +1449,8 @@ class RemoteControlActivity : BaseActivity() {
         loginNoticeResumed = true
         refreshLoginNotice()
         claimDialogs.setVisible(true)
-        refreshForegroundSessionId()
+        scriptRepository.observe(scriptSettingsListener)
+        refreshForegroundSessionId(checkDeletedScripts = true)
         handler.postDelayed(foregroundSessionTick, FOREGROUND_SESSION_TICK_MS)
 
         // 从原生设置页返回时按最新「页面缩放」重注视口（onCreate 时页面尚未加载，
@@ -1471,6 +1478,7 @@ class RemoteControlActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
+        scriptRepository.stopObserving(scriptSettingsListener)
         loginNoticeResumed = false
         loginNoticePageGeneration++
         loginNoticeProbePending = false
@@ -1500,7 +1508,7 @@ class RemoteControlActivity : BaseActivity() {
     }
 
     /** 提取当前前台会话 ID 并更新全局（供 TaskNotifier 判断是否抑制通知）。 */
-    private fun refreshForegroundSessionId() {
+    private fun refreshForegroundSessionId(checkDeletedScripts: Boolean = false) {
         if (!isWebPageAvailable()) return
         if (Build.VERSION.SDK_INT >= 17 && isDestroyed) return
         binding.webView.evaluateJavascript("""
@@ -1513,11 +1521,14 @@ class RemoteControlActivity : BaseActivity() {
                 return '';
             })()
         """.trimIndent()) { result ->
-            if (!isWebPageAvailable()) return@evaluateJavascript
+            if (!isWebPageAvailable() || !foregroundSessionVisible.get()) return@evaluateJavascript
             val taskId = result?.trim('"')?.trim() ?: ""
             foregroundSessionId.set(taskId)
-            if (taskId.isNotBlank() && taskId == pendingTaskId) pendingTaskId = ""
+            if (!pageLoading && taskId.isNotBlank() && taskId == pendingTaskId) pendingTaskId = ""
             if (!isFinishing && !isDestroyed) claimDialogs.setInConversation(taskId.isNotBlank())
+            if (checkDeletedScripts && userScriptInjection.hasDeletedScripts(binding.webView.url.orEmpty())) {
+                reloadPage(restoreTaskId = taskId)
+            }
         }
     }
 

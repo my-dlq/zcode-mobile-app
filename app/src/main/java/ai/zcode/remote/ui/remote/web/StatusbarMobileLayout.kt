@@ -5,6 +5,12 @@ import org.json.JSONObject
 /** 适配远控页中状态条脚本的界面与触摸，不修改导入的脚本文件。 */
 internal object StatusbarMobileLayout {
     private val css = """
+        /* 竖屏给底部状态栏留出空间，避免设置页的反馈按钮盖住齿轮入口。 */
+        @media (max-width: 600px) and (min-height: 501px) {
+            .zusage-panel.zu-settings[role="dialog"] {
+                --zcode-bar-space: 68px;
+            }
+        }
         @media (max-width: 600px), (pointer: coarse) and (max-height: 500px) {
             /* 只缩小脚本自己的字号令牌，按钮的点击热区单独保留。 */
             :is(.zusage-root, .zusage-tip-root, .zusage-panel, .zu-more-panel,
@@ -19,9 +25,9 @@ internal object StatusbarMobileLayout {
             .zusage-panel.zu-settings[role="dialog"] {
                 width: calc(100vw - 16px) !important;
                 max-width: 620px !important;
-                height: min(640px, calc(100dvh - 16px)) !important;
+                height: min(640px, calc(100dvh - 16px - var(--zcode-bar-space, 0px))) !important;
                 max-height: calc(100dvh - 16px) !important;
-                top: 50% !important;
+                top: calc(50% - var(--zcode-bar-space, 0px) / 2) !important;
                 left: 50% !important;
                 transform: translate(-50%, -50%) !important;
             }
@@ -315,15 +321,60 @@ internal object StatusbarMobileLayout {
             style.textContent = ${JSONObject.quote(css)};
             (document.head || document.documentElement).appendChild(style);
 
-            // 首次触摸会在 click 前聚焦并打开速度卡，故在按下时记录旧开合态。
-            let openCompactEntry = null;
+            function dismissPopover(element) {
+                element?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+            }
+
+            const popoverContent = '.zusage-panel, .zu-more-panel, .tip[class*="zusage-"], .zu-sv-portal, ' +
+                '.zu-arc-logdlg, .zu-rot-pk-dlg, .zu-mp-ov, .zu-compact-dlg, .zu-qd-dlg, .zu-ud-dlg';
+            document.addEventListener('pointerup', function(event) {
+                if (!event.isTrusted || !event.isPrimary || event.pointerType !== 'touch') return;
+                const target = event.target;
+                const bars = document.getElementsByClassName('zusage-root');
+                if (!bars.length || target.closest?.(popoverContent)) return;
+
+                const panel = document.querySelector('.zusage-panel.open');
+                if (panel && !(panel.matches('.zu-settings') && target.closest?.('.zu-gear')) &&
+                    !(panel.matches('.zu-sub-pop') && target.closest?.('.zu-sub'))) {
+                    dismissPopover(panel);
+                }
+                for (const bar of bars) {
+                    const entry = bar.querySelector('[aria-describedby^="zusage-tip"]');
+                    if (entry && !entry.contains(target)) dismissPopover(bar.querySelector('.zu-main'));
+                }
+                if (!target.closest?.('.zu-tsb') && document.querySelector('.zusage-tps-tip')?.offsetHeight) {
+                    dismissPopover(document.querySelector('.zu-tsb'));
+                }
+            }, true);
+            document.addEventListener('mousedown', function(event) {
+                if (!event.sourceCapabilities?.firesTouchEvents || !document.activeElement?.matches('.zu-tsb')) return;
+                if (event.target.closest?.('.zusage-tps-tip') &&
+                    !event.target.closest('input, textarea, select, [contenteditable="true"]')) {
+                    event.preventDefault();
+                }
+            }, true);
+
+            const entrySelector = '.zusage-root .zu-main .it[data-zu-key][tabindex="0"]:not([data-zu-key="system"]), ' +
+                '.zusage-root .zu-more, .zu-tsb';
+            function cardFor(entry) {
+                if (entry.matches('.zu-tsb, .zu-more')) {
+                    const subPanel = document.querySelector('.zu-sub-pop.open');
+                    if (subPanel) return subPanel;
+                }
+                if (entry.matches('.zu-tsb')) return document.querySelector('.zusage-tps-tip');
+                const id = entry.getAttribute('aria-describedby');
+                return id ? document.getElementById(id) : null;
+            }
+
+            // 触摸会在 click 前触发聚焦并打开卡片，按下时先记录已展开的入口。
+            let openEntry = null;
             document.addEventListener('pointerdown', function(event) {
                 if (!event.isTrusted || !event.isPrimary) return;
-                const entry = event.pointerType === 'touch' && event.target.closest?.('.zu-tsb');
-                openCompactEntry = entry && document.querySelector('.zusage-tps-tip')?.offsetHeight ? entry : null;
+                const entry = event.pointerType === 'touch' && event.target.closest?.(entrySelector);
+                openEntry = entry && cardFor(entry)?.offsetHeight ? entry : null;
             }, true);
             document.addEventListener('pointercancel', function(event) {
-                if (event.isPrimary) openCompactEntry = null;
+                if (event.isPrimary) openEntry = null;
             }, true);
             document.addEventListener('mouseenter', function(event) {
                 // 触摸兼容鼠标事件会排一个延迟悬停，导致刚点关的速度卡又弹回来。
@@ -334,21 +385,16 @@ internal object StatusbarMobileLayout {
             document.addEventListener('click', function(event) {
                 if (!event.isTrusted ||
                     (event.pointerType !== 'touch' && !event.sourceCapabilities?.firesTouchEvents)) return;
-                const entry = event.target.closest?.(
-                    '.zusage-root .zu-main .it[data-zu-key][tabindex="0"]:not([data-zu-key="system"]), .zu-tsb'
-                );
-                const closeCompact = entry && entry === openCompactEntry;
-                openCompactEntry = null;
+                const entry = event.target.closest?.(entrySelector);
+                const closeCard = entry && entry === openEntry;
+                openEntry = null;
                 if (!entry) return;
-                if (closeCompact) {
-                    // 复用脚本自身的 Escape 收起逻辑，范围仅限当前速度入口。
-                    entry.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+                if (closeCard) {
+                    event.stopPropagation();
+                    dismissPopover(entry.closest('.zusage-root')?.querySelector('.zu-main') || entry);
                     return;
                 }
-                const card = entry.matches('.zu-tsb')
-                    ? document.querySelector('.zusage-tps-tip')
-                    : document.getElementById(entry.getAttribute('aria-describedby'));
-                if (card?.offsetHeight) return;
+                if (entry.matches('.zu-more') || cardFor(entry)?.offsetHeight) return;
                 // 入口仍保留焦点时手动触发已有的聚焦打开逻辑，免等悬停计时。
                 if (document.activeElement === entry) entry.blur();
                 entry.focus({ preventScroll: true });

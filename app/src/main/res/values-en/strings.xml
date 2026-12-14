@@ -17,7 +17,7 @@
 
     <string name="user_scripts_title">Custom scripts</string>
     <string name="user_scripts_enable_all">Allow custom scripts</string>
-    <string name="user_scripts_help">Enabled scripts run in import order on the official remote page. Reopen the page to apply changes. Scripts can access the current remote page, so only import scripts you trust.</string>
+    <string name="user_scripts_help">When allowed, scripts run in import order on the official remote page. Reopen the page to apply changes. Scripts can access page content, so only import scripts you trust.</string>
     <string name="user_scripts_unsupported">Update Android System WebView to use custom scripts.</string>
     <string name="user_scripts_import">Import .js files</string>
     <string name="user_scripts_import_url">Import from link</string>
@@ -29,10 +29,11 @@
     <string name="user_scripts_url_download_failed">Could not download the script. Check your connection and the link, then try again.</string>
     <string name="user_scripts_url_downloading">Downloading script…</string>
     <string name="user_scripts_empty">No scripts imported</string>
-    <string name="user_scripts_toggle_item">Enable %1$s</string>
+    <string name="user_scripts_imported_title">Imported scripts</string>
+    <string name="user_scripts_legacy_disabled">Previously disabled. Turn custom scripts off and back on to run this script.</string>
     <string name="user_scripts_delete_item">Delete %1$s</string>
-    <string name="user_scripts_delete_title">Delete script</string>
-    <string name="user_scripts_delete_message">Delete “%1$s”?</string>
+    <string name="user_scripts_delete_title">Delete script?</string>
+    <string name="user_scripts_delete_message">“%1$s”\nRemote pages using this script will refresh automatically when you delete it.</string>
     <string name="user_scripts_delete_failed">Could not delete the script. Try again.</string>
     <string name="user_scripts_imported">Imported %1$d script(s)</string>
     <string name="user_scripts_import_partial">Imported %1$d, failed to import %2$d. %3$s</string>

@@ -19,6 +19,12 @@ internal class UserScriptInjection(private val repository: UserScriptRepository)
     private var generation = 0
     private val registered = linkedMapOf<UserScript, ScriptHandler>()
 
+    fun hasDeletedScripts(url: String): Boolean {
+        if (registered.isEmpty() || !UserScriptPage.matches(url)) return false
+        val remainingIds = repository.getState().scripts.mapTo(hashSetOf()) { it.id }
+        return registered.keys.any { it.id !in remainingIds }
+    }
+
     fun prepare(webView: WebView, url: String, navigate: () -> Unit) {
         cancelPending()
         val wanted = scriptsFor(url)

@@ -115,7 +115,7 @@ For details, see the upstream guides for [desktop plugin installation](https://g
 
 #### Enable and Use in the App
 
-In the app, open **Settings → Custom scripts**. Turn on **Allow custom scripts**, then enable `zusage-mobile.user.js` in the list. Reopen the remote session and tap an item in the bottom status bar for details.
+In the app, open **Settings → Custom scripts** and turn on **Allow custom scripts**. Reopen the remote session and tap an item in the bottom status bar for details.
 
 #### Screenshots
 

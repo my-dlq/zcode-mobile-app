@@ -20,6 +20,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.webkit.WebViewFeature
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.concurrent.Executors
 
@@ -89,13 +90,13 @@ class UserScriptSettingsActivity : BaseActivity() {
         binding.btnImport.isEnabled = !busy
         binding.btnImportUrl.isEnabled = !busy
         binding.tvEmpty.isVisible = state.scripts.isEmpty()
+        binding.tvImported.isVisible = state.scripts.isNotEmpty()
         if (rows.keys.toList() != state.scripts.map { it.id }) {
             rows.clear()
             binding.scriptList.removeAllViews()
             state.scripts.forEach { script ->
                 val row = ItemUserScriptBinding.inflate(layoutInflater, binding.scriptList, false)
                 row.tvScriptName.text = script.name
-                row.switchScript.contentDescription = getString(R.string.user_scripts_toggle_item, script.name)
                 row.btnDelete.contentDescription = getString(R.string.user_scripts_delete_item, script.name)
                 row.btnDelete.setOnClickListener { confirmDeletion(script) }
                 rows[script.id] = row
@@ -105,11 +106,7 @@ class UserScriptSettingsActivity : BaseActivity() {
         state.scripts.forEach { script ->
             val row = rows.getValue(script.id)
             row.btnDelete.isEnabled = !busy
-            row.switchScript.setOnCheckedChangeListener(null)
-            row.switchScript.isChecked = script.enabled
-            row.switchScript.setOnCheckedChangeListener { _, checked ->
-                repository.setScriptEnabled(script.id, checked)
-            }
+            row.tvLegacyDisabled.isVisible = state.enabled && !script.enabled
         }
     }
 
@@ -164,7 +161,8 @@ class UserScriptSettingsActivity : BaseActivity() {
     }
 
     private fun confirmDeletion(script: UserScript) {
-        MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setIcon(R.drawable.ic_delete)
             .setTitle(R.string.user_scripts_delete_title)
             .setMessage(getString(R.string.user_scripts_delete_message, script.name))
             .setNegativeButton(R.string.action_cancel, null)
@@ -174,6 +172,9 @@ class UserScriptSettingsActivity : BaseActivity() {
                 }
             }
             .show()
+        dialog.getButton(DialogInterface.BUTTON_POSITIVE).setTextColor(
+            MaterialColors.getColor(binding.root, R.attr.zcDanger)
+        )
     }
 
     private fun runFileOperation(importingUrl: Boolean = false, operation: () -> String?) {

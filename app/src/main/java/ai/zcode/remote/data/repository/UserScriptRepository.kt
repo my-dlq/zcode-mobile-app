@@ -44,6 +44,13 @@ class UserScriptRepository private constructor(context: Context) {
             .build()
     }
 
+    init {
+        val state = getState()
+        if (state.enabled && state.scripts.isNotEmpty() && state.enabledScripts.isEmpty()) {
+            setEnabled(false)
+        }
+    }
+
     @Synchronized
     fun getState(): State {
         val array = try {
@@ -71,15 +78,12 @@ class UserScriptRepository private constructor(context: Context) {
 
     @Synchronized
     fun setEnabled(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_ENABLED, enabled).apply()
-    }
-
-    @Synchronized
-    fun setScriptEnabled(id: String, enabled: Boolean) {
-        val scripts = getState().scripts.map {
-            if (it.id == id) it.copy(enabled = enabled) else it
+        val editor = prefs.edit().putBoolean(KEY_ENABLED, enabled)
+        val scripts = getState().scripts
+        if (enabled && scripts.any { !it.enabled }) {
+            editor.putString(KEY_SCRIPTS, encode(scripts.map { it.copy(enabled = true) }))
         }
-        prefs.edit().putString(KEY_SCRIPTS, encode(scripts)).apply()
+        editor.apply()
     }
 
     fun importScript(uri: Uri): ImportResult {
