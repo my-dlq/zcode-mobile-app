@@ -286,8 +286,11 @@ class RemoteControlActivity : BaseActivity() {
 
     private fun setupLoginNotice(connection: RemoteConnection, mode: ConnectionWebProfile.Mode, savedState: Bundle?) {
         loginNoticeIsolated = mode == ConnectionWebProfile.Mode.ISOLATED
-        loginNoticeEligible = loginNoticeIsolated &&
+        loginNoticeEligible = if (loginNoticeIsolated) {
             !ConnectionWebProfile.hasShownIntroduction(this, connection.loginSpace)
+        } else {
+            !ConnectionWebProfile.hasShownSharedNotice(this, connection.loginSpace)
+        }
         // 重建只能延续同一登录空间的剩余时间，跨连接 recreate 不能带走旧横幅。
         savedState?.takeIf {
             it.getString("login_notice_source") == connection.loginSpace.sourceId &&
@@ -295,20 +298,38 @@ class RemoteControlActivity : BaseActivity() {
         }?.let {
             loginNoticeTimer = LoginNoticeTimer(it.getLong("login_notice_deadline", 0L))
         }
-        binding.tvLoginNotice.visibility = if (loginNoticeIsolated) View.GONE else View.VISIBLE
+        // 统一在页面就绪后由 refreshLoginNotice 决定是否展示，避免加载过程中常驻。
+        binding.tvLoginNotice.visibility = View.GONE
         binding.tvLoginNotice.setText(if (loginNoticeIsolated) R.string.login_space_first_visit else R.string.login_space_unsupported)
         binding.tvLoginNotice.setOnClickListener {
             ConnectionLoginDialog.show(this, connection.id)
-            if (loginNoticeIsolated) {
-                loginNoticeTimer.dismiss()
-                handler.removeCallbacks(hideLoginNotice)
-                binding.tvLoginNotice.visibility = View.GONE
+            loginNoticeTimer.dismiss()
+            handler.removeCallbacks(hideLoginNotice)
+            binding.tvLoginNotice.visibility = View.GONE
+            if (loginNoticeEligible) {
+                loginNoticeEligible = false
+                markLoginNoticeShown(connection.loginSpace)
             }
         }
     }
 
+    private fun markLoginNoticeShown(space: ConnectionLoginSpace) {
+        if (loginNoticeIsolated) {
+            ConnectionWebProfile.markIntroductionShown(this, space)
+        } else {
+            ConnectionWebProfile.markSharedNoticeShown(this, space)
+        }
+    }
+
+    private fun hasShownLoginNotice(space: ConnectionLoginSpace): Boolean =
+        if (loginNoticeIsolated) {
+            ConnectionWebProfile.hasShownIntroduction(this, space)
+        } else {
+            ConnectionWebProfile.hasShownSharedNotice(this, space)
+        }
+
     private fun refreshLoginNotice() {
-        if (!loginNoticeIsolated || !loginNoticeResumed || !isWebPageAvailable()) return
+        if (!loginNoticeResumed || !isWebPageAvailable()) return
         if (pageLoading || binding.layoutErrorOverlay.visibility == View.VISIBLE) {
             binding.tvLoginNotice.visibility = View.GONE
             return
@@ -343,8 +364,8 @@ class RemoteControlActivity : BaseActivity() {
             }
             if (loginNoticeEligible) {
                 loginNoticeEligible = false
-                if (ConnectionWebProfile.hasShownIntroduction(this, space)) return@evaluateJavascript
-                ConnectionWebProfile.markIntroductionShown(this, space)
+                if (hasShownLoginNotice(space)) return@evaluateJavascript
+                markLoginNoticeShown(space)
                 loginNoticeTimer.start(android.os.SystemClock.elapsedRealtime())
             }
             val duration = loginNoticeTimer.remainingMillis(android.os.SystemClock.elapsedRealtime())
@@ -756,7 +777,7 @@ class RemoteControlActivity : BaseActivity() {
                 pageLoading = true
                 loginNoticePageGeneration++
                 loginNoticeProbePending = false
-                if (loginNoticeIsolated) binding.tvLoginNotice.visibility = View.GONE
+                binding.tvLoginNotice.visibility = View.GONE
                 pendingSessionJump?.let { handler.removeCallbacks(it) }
                 pendingSessionJump = null
                 handler.removeCallbacks(reconnectRunnable)
@@ -1483,7 +1504,7 @@ class RemoteControlActivity : BaseActivity() {
         loginNoticePageGeneration++
         loginNoticeProbePending = false
         handler.removeCallbacks(hideLoginNotice)
-        if (loginNoticeIsolated) binding.tvLoginNotice.visibility = View.GONE
+        binding.tvLoginNotice.visibility = View.GONE
         // 页面离开前台时不停止 WebView 事件监听；仅暂停前台会话抑制与 UI 轮询。
         foregroundSessionVisible.set(false)
         claimDialogs.setVisible(false)

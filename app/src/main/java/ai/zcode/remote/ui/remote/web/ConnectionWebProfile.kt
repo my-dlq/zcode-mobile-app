@@ -70,6 +70,17 @@ object ConnectionWebProfile {
             .putBoolean(INTRODUCTION_CONNECTION_PREFIX + space.connectionId, true).apply()
     }
 
+    /** 不支持隔离时只对每个连接提示一次，避免常驻横幅遮挡界面。 */
+    fun hasShownSharedNotice(context: Context, space: ConnectionLoginSpace): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(SHARED_NOTICE_CONNECTION_PREFIX + space.connectionId, false)
+
+    fun markSharedNoticeShown(context: Context, space: ConnectionLoginSpace) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(SHARED_NOTICE_CONNECTION_PREFIX + space.connectionId, true).apply()
+    }
+
     private const val INTRODUCTION_CONNECTION_PREFIX = "introduction_connection:"
+    private const val SHARED_NOTICE_CONNECTION_PREFIX = "shared_notice_connection:"
     private const val PREFS = "zcode_connection_profiles"
 }

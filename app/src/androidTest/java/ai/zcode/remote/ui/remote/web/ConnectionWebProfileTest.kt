@@ -134,6 +134,20 @@ class ConnectionWebProfileTest {
     }
 
     @Test
+    fun sharedNoticeMarkerIsPerConnectionAndIndependentFromIntroduction() {
+        val first = ConnectionLoginSpace("connection-a", 3)
+        val second = ConnectionLoginSpace("connection-a-extra", 8)
+
+        assertFalse(ConnectionWebProfile.hasShownSharedNotice(storageContext, first))
+        ConnectionWebProfile.markSharedNoticeShown(storageContext, first)
+
+        assertTrue(preferences.getBoolean("shared_notice_connection:${first.connectionId}", false))
+        assertTrue(ConnectionWebProfile.hasShownSharedNotice(storageContext, first.copy(generation = 99)))
+        assertFalse(ConnectionWebProfile.hasShownSharedNotice(storageContext, second))
+        assertFalse(ConnectionWebProfile.hasShownIntroduction(storageContext, first))
+    }
+
+    @Test
     fun markersDoNotLeakBetweenConnectionsWithSimilarIdentifiers() {
         val first = ConnectionLoginSpace("connection-a", 3)
         val second = ConnectionLoginSpace("connection-a-extra", 8)
