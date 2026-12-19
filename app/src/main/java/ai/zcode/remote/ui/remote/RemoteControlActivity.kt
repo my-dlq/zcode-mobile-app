@@ -125,7 +125,7 @@ class RemoteControlActivity : BaseActivity() {
             val quoted = org.json.JSONObject.quote(key)
             binding.webView.evaluateJavascript(
                 "!!(window.__zcodeClaims && window.__zcodeClaims.claim($quoted))"
-            ) { value -> if (isWebPageAvailable()) callback(value == "true") }
+            ) { value -> callback(isWebPageAvailable() && value == "true") }
         }
     }
     private val connectivityManager by lazy {
@@ -444,10 +444,10 @@ class RemoteControlActivity : BaseActivity() {
             onClaimCampaignClicked = { key ->
                 ClaimCampaignNotifier.acknowledge(this, sourceId, key)
             },
-            onClaimCampaignStatus = { key, message, finished ->
+            onClaimCampaignStatus = { key, dialogOpen ->
                 runOnUiThread {
                     if (sourceId == loginSpace?.sourceId && isWebPageAvailable()) {
-                        claimDialogs.status(key, message, finished)
+                        claimDialogs.status(key, dialogOpen)
                     }
                 }
             }
@@ -750,6 +750,7 @@ class RemoteControlActivity : BaseActivity() {
             appContext = applicationContext,
             onPageStart = pageStart@ {
                 if (!isWebPageAvailable()) return@pageStart
+                claimDialogs.pageStarted()
                 // 原页轮询 ready 后会 location.replace；此时收起授权页，露出登录结果。
                 authorizationWindow?.close()
                 workspaceSidebar.onPageStarted()
@@ -978,6 +979,9 @@ class RemoteControlActivity : BaseActivity() {
                     selection.removeAllRanges();
                     return 'true';
                 }
+
+                // 领取流程由 WebView 自己管理，返回优先取消验证或关闭结果弹窗，保留当前会话。
+                if (window.__zcodeClaims && window.__zcodeClaims.handleBack()) return 'true';
 
                 // 0. 菜单/弹层可能叠在会话、侧边面板或设置对话框之上，先交回原生
                 // Escape 关闭最上层。2026-10-20 真机复现：漏掉模型菜单时会直接点

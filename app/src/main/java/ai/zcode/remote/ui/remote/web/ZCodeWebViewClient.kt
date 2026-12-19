@@ -1775,6 +1775,9 @@ class ZCodeWebViewClient(
                     }, { passive: true, capture: true });
 
                     document.addEventListener('touchend', function(e) {
+                        // 2026-12-18：验证码 SDK 的交互必须保留浏览器原生输入，弹窗可能挂载在领取卡片之外。
+                        // 居中领取流程显示时禁用 FastTouch 合成，避免额外 click 干扰安全校验。
+                        if (document.getElementById('zcode-claim-dialog')) return;
                         if (e.changedTouches.length === 1 && touchTarget) {
                             var t = e.changedTouches[0];
                             var dx = Math.abs(t.clientX - touchStartX);
@@ -1806,6 +1809,7 @@ class ZCodeWebViewClient(
                                     // 浏览器在 touchend 后会立即合成原生 click，若已发生则跳过手动合成，
                                     // 否则 toggle 开关会切换两次回到原状态、对话框会开了又关、可折叠卡片会展开后瞬间收起
                                     setTimeout(function() {
+                                        if (document.getElementById('zcode-claim-dialog')) return;
                                         if (Date.now() - lastNativeClickAt < 80) return;
                                         // 具有状态切换特性的组件（开关、可折叠面板、手风琴、下拉触发器等）必须完全由浏览器原生受信任 click 处理：
                                         // 手动合成 untrusted click 会与稍后到达的原生 click 构成“双击”，导致展开马上收回（闪烁一下）

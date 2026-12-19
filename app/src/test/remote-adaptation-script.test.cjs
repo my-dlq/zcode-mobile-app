@@ -118,6 +118,7 @@ function backHarness(kind) {
   const result = vm.runInNewContext(backSource, { document, window: {
     innerWidth: 379, innerHeight: 742, getComputedStyle: () => style,
     getSelection: () => null, history: { length: 1 },
+    __zcodeClaims: kind === 'claim' ? { handleBack: () => true } : undefined,
   } });
   return { result, deviceClicks, settingClicks };
 }
@@ -130,6 +131,26 @@ test('明确设置返回仍有效，后台隐藏的设置返回不可命中', ()
 });
 test('打开菜单时先关闭菜单，不触发页面返回', () => {
   assert.deepEqual(backHarness('popup'), { result: 'dismiss-popup', deviceClicks: 0, settingClicks: 0 });
+});
+test('领取流程优先处理系统返回，不退出远程页面', () => {
+  assert.deepEqual(backHarness('claim'), { result: 'true', deviceClicks: 0, settingClicks: 0 });
+});
+test('领取和验证码显示期间 FastTouch 不会补发合成点击', () => {
+  const start=webSource.indexOf("document.addEventListener('touchend', function(e) {",webSource.indexOf('_zcodeFastTouchInstalled'));
+  const endMarker='}, { passive: true, capture: true });';
+  const end=webSource.indexOf(endMarker,start)+endMarker.length;
+  let dialogOpen=true,listener,scheduled,clicks=0;
+  const target={closest:s=>s.startsWith('button,')?target:null,matches:()=>false,click:()=>clicks++};
+  vm.runInNewContext(webSource.slice(start,end),{
+    document:{getElementById:id=>id==='zcode-claim-dialog'&&dialogOpen?{}:null,addEventListener:(_,fn)=>listener=fn},
+    touchStartX:0,touchStartY:0,touchStartTime:90,touchTarget:target,lastNativeClickAt:0,
+    Date:{now:()=>100},setTimeout:fn=>scheduled=fn
+  });
+  const touch={changedTouches:[{clientX:0,clientY:0}]};
+  listener(touch);assert.equal(scheduled,undefined);
+  dialogOpen=false;listener(touch);assert.equal(typeof scheduled,'function');
+  dialogOpen=true;scheduled();assert.equal(clicks,0);
+  dialogOpen=false;listener(touch);scheduled();assert.equal(clicks,1);
 });
 test('返回优先收起精简统计卡，隐藏的卡片不拦截返回', () => {
   assert.equal(backHarness('compact').result, 'dismiss-popup');
