@@ -21,16 +21,14 @@ class ClaimCampaignDialogController(
     private data class Prompt(val campaign: ClaimCampaign, val explicit: Boolean)
     private val pending = linkedMapOf<String, Prompt>()
     private var dialog: AlertDialog? = null
-    private var activeKey: String? = null
-    private var activeExplicit = false
+    private var activePrompt: Prompt? = null
     private var claimKey: String? = null
-    private var result: String? = null
     private var visible = false
     private var inConversation = false
 
     fun receive(campaigns: List<ClaimCampaign>, fromNotification: Boolean = false) {
         campaigns.forEach {
-            if (it.key != activeKey && it.key != claimKey) {
+            if (it.key != activePrompt?.campaign?.key && it.key != claimKey) {
                 pending[it.key] = Prompt(it, fromNotification || pending[it.key]?.explicit == true)
             }
         }
@@ -44,34 +42,34 @@ class ClaimCampaignDialogController(
 
     fun setInConversation(value: Boolean) {
         inConversation = value
-        if (!value && activeKey != null && !activeExplicit && claimKey == null) dialog?.dismiss()
+        if (!value && activePrompt?.explicit == false && claimKey == null) dialog?.dismiss()
         showNext()
     }
 
-    fun status(key: String, message: String, finished: Boolean) {
-        if (key != claimKey) return
-        if (finished) {
-            claimKey = null
-            result = message
+    fun status(key: String, dialogOpen: Boolean) {
+        if (dialogOpen) {
+            // 前台领取流程已经在 WebView 居中显示。暂缓其它活动提醒，直到用户关闭这一个弹窗。
+            claimKey = key
+            pending.remove(key)
+            activePrompt?.takeIf { it.campaign.key != key }?.let { pending[it.campaign.key] = it }
             dialog?.dismiss()
+        } else if (claimKey == key) {
+            claimKey = null
             showNext()
-        } else if (visible) ToastUtils.show(activity, message)
+        }
+    }
+
+    fun pageStarted() {
+        // 整页重载会销毁 JS 弹窗，释放原页面的领取占用。
+        if (dialog == null) claimKey = null
     }
 
     private fun showNext() {
         if (!visible || activity.isFinishing || activity.isDestroyed || dialog != null || claimKey != null) return
-        val message = result
-        if (message != null) {
-            result = null
-            show(MaterialAlertDialogBuilder(activity).setTitle(R.string.claim_result_title).setMessage(message)
-                .setPositiveButton(R.string.claim_action_done, null).create())
-            return
-        }
         val entry = pending.values.firstOrNull { it.explicit || inConversation } ?: return
         val campaign = entry.campaign
         pending.remove(campaign.key)
-        activeKey = campaign.key
-        activeExplicit = entry.explicit
+        activePrompt = entry
         val prompt = MaterialAlertDialogBuilder(activity)
             .setTitle(campaign.title)
             .setMessage(campaign.detail)
@@ -79,17 +77,25 @@ class ClaimCampaignDialogController(
             .setPositiveButton(R.string.claim_action_claim, null)
             .create()
         show(prompt)
+        bindClaimAction(prompt, campaign.key)
+    }
+
+    private fun bindClaimAction(prompt: AlertDialog, key: String) {
         prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             prompt.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = false
-            claimKey = campaign.key
-            claim(campaign.key) { accepted ->
+            claimKey = key
+            claim(key) { accepted ->
                 if (accepted) {
                     // Let the WebView's verification popup receive touches.
                     prompt.dismiss()
-                } else if (dialog === prompt) {
+                } else if (claimKey == key) {
                     claimKey = null
-                    prompt.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
-                    ToastUtils.show(activity, activity.getString(R.string.claim_not_ready))
+                    if (dialog === prompt) {
+                        prompt.getButton(AlertDialog.BUTTON_POSITIVE).isEnabled = true
+                        ToastUtils.show(activity, activity.getString(R.string.claim_not_ready))
+                    } else {
+                        showNext()
+                    }
                 }
             }
         }
@@ -100,7 +106,7 @@ class ClaimCampaignDialogController(
         prompt.setOnDismissListener {
             if (dialog === prompt) {
                 dialog = null
-                activeKey = null
+                activePrompt = null
                 showNext()
             }
         }
@@ -129,8 +135,7 @@ class ClaimCampaignDialogController(
         visible = false
         pending.clear()
         claimKey = null
-        result = null
-        activeKey = null
+        activePrompt = null
         inConversation = false
         val previous = dialog
         dialog = null

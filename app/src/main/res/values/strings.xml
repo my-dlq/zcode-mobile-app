@@ -299,8 +299,6 @@
     <string name="toast_no_qr_found">未在图片中识别到二维码</string>
     <string name="toast_image_too_large">图片过大，无法解析</string>
     <string name="toast_qr_parse_failed">图片解析失败: 未识别到有效二维码</string>
-    <string name="claim_result_title">领取结果</string>
-    <string name="claim_action_done">完成</string>
     <string name="claim_action_later">稍后</string>
     <string name="claim_action_claim">领取</string>
     <string name="claim_not_ready">活动尚未就绪或已结束，请稍后重试</string>

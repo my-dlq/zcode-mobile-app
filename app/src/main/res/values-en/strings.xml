@@ -299,8 +299,6 @@
     <string name="toast_no_qr_found">No QR code found in the image</string>
     <string name="toast_image_too_large">Image too large to parse</string>
     <string name="toast_qr_parse_failed">Failed to parse image: no valid QR code detected</string>
-    <string name="claim_result_title">Claim result</string>
-    <string name="claim_action_done">Done</string>
     <string name="claim_action_later">Later</string>
     <string name="claim_action_claim">Claim</string>
     <string name="claim_not_ready">The campaign is not ready or has ended. Please try again later</string>

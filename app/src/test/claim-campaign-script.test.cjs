@@ -12,16 +12,21 @@ const delivery = {scope:'fixture-account', serverTime:100, deliveries:[{campaign
   buttons:[{action:{type:'claim_zcode_plan',args:{plan_id:'fixture-plan'}}}]
 }}]};
 
-function harness({previewOnly=false, success=true, interactive=false, taskSession=false, missingCaptcha=false, officialBanner=false,
+function harness({previewOnly=false, success=true, captchaMode='popup', taskSession=false, missingCaptcha=false, officialBanner=false,
   rpcVersion='current', configError=null, marketingError=null, httpStatus=200, httpCode=0, changeAccount=false,
   pageUrl='https://zcode.z.ai/remote/v4?mid=fixture-device&app_version=3.17.2'}={}) {
-  const state={queries:0,claims:0,configCalls:[],reports:[],deliveries:[],clicks:[],statuses:[],httpRequests:[],tokenReads:0,now:1000000};
-  const nodes=new Map();
+  const state={queries:0,claims:0,configCalls:[],reports:[],deliveries:[],clicks:[],statuses:[],httpRequests:[],tokenReads:0,now:1000000,
+    captchaConfigs:[],popupShows:0,captchaDisposals:0,syntheticClicks:0};
+  const nodes=new Map(), timers=new Map();
+  let nextTimer=0;
   function element(tag='div') {
-    const e={tagName:tag.toUpperCase(),children:[],dataset:{},style:{},hidden:false,textContent:'',
-      setAttribute(){},appendChild(child){this.children.push(child);if(child.id)nodes.set(child.id,child);},
-      remove(){if(this.id)nodes.delete(this.id);},insertAdjacentElement(_,child){if(child.id)nodes.set(child.id,child);},
-      click(){this.onclick?.({stopPropagation(){}});}};
+    const e={tagName:tag.toUpperCase(),children:[],dataset:{},style:{},hidden:false,disabled:false,textContent:'',
+      setAttribute(key,value){this[key]=value;},appendChild(child){this.children.push(child);child.parentElement=this;if(child.id)nodes.set(child.id,child);},
+      remove(){if(this.id)nodes.delete(this.id);for(const child of [...this.children])child.remove();
+        if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(c=>c!==this);this.parentElement=null;},
+      insertAdjacentElement(_,child){this.appendChild(child);},
+      click(){if(!this.disabled){state.syntheticClicks++;this.onclick?.({isTrusted:false,stopPropagation(){}});}},
+      userClick(){if(!this.disabled)this.onclick?.({isTrusted:true,stopPropagation(){}});}};
     return e;
   }
   const header=element(), parent=element(), heading=element('h1');
@@ -29,7 +34,9 @@ function harness({previewOnly=false, success=true, interactive=false, taskSessio
   const footerBar=element(), footerRow=element(), footer=element('button');
   footer.setAttribute=function(key,value){this[key]=value;if(key==='data-testid'&&value==='login-trigger')nodes.set('login-trigger',this);};
   footer.setAttribute('data-testid','login-trigger');footer.parentElement=footerRow;footerRow.parentElement=footerBar;
-  footerBar.insertBefore=function(child,before){if(before!==footerRow)throw Error('unexpected footer insertion');this.children.unshift(child);if(child.id)nodes.set(child.id,child);};
+  footerBar.appendChild(footerRow);footerRow.appendChild(footer);
+  footerBar.insertBefore=function(child,before){if(before!==footerRow)throw Error('unexpected footer insertion');
+    this.children.splice(this.children.indexOf(before),0,child);child.parentElement=this;if(child.id)nodes.set(child.id,child);};
   const official=element();
   official.setAttribute('data-testid','manual-claim-plan-banner');
   official.scrollIntoView=()=>{state.officialScrolls=(state.officialScrolls||0)+1;};
@@ -39,7 +46,7 @@ function harness({previewOnly=false, success=true, interactive=false, taskSessio
       return changeAccount&&state.tokenReads>1?'fixture-new-account':'fixture-secret-token';}},
     marketingTouchService:{async query(){state.queries++;if(marketingError)throw typeof marketingError==='string'?Error(marketingError):marketingError;if(previewOnly)throw Error('unsupported');return delivery;},async report(x){state.reports.push(x);}},
     codingPlanSubscriptionService:{async getManualClaimPlanPreviews(){return {plans:[{planId:'fixture-plan',name:'Fixture offer'}]};},
-      async getRequestVerificationConfig(){if(configError)throw Error(configError);return {enabled:true,sceneId:'fixture-scene',region:'cn'};},
+      async getRequestVerificationConfig(){if(configError==='timeout')return new Promise(()=>{});if(configError)throw Error(configError);return {enabled:true,sceneId:'fixture-scene',region:'cn'};},
       async claimManualPlan(args){state.claims++;assert.equal(args.captchaVerifyParam,'fixture-verification');return {success,code:3007};}}
   };
   if(rpcVersion==='legacy') {
@@ -63,7 +70,7 @@ function harness({previewOnly=false, success=true, interactive=false, taskSessio
   const context={console,Set,Promise,URL,TextEncoder,Uint8Array,AbortController,Date:{now:()=>state.now},
     async fetch(url,options){state.httpRequests.push({url,options});return {ok:httpStatus===200,status:httpStatus,
       async json(){return {code:httpCode,data:{server_time:100,deliveries:delivery.deliveries}};}};},
-    setTimeout(){return 1;},clearTimeout(){},setInterval(){},MutationObserver:class{observe(){}},
+    setTimeout(fn,delay){const id=++nextTimer;timers.set(id,{fn,delay});return id;},clearTimeout(id){timers.delete(id);},setInterval(){},MutationObserver:class{observe(){}},
     document:{createElement:element,body:element(),head:element(),
       getElementById:id=>nodes.get(id),querySelectorAll:selector=>{
         if(selector==='*')return [fiber];if(selector==='h1')return [heading];
@@ -76,15 +83,27 @@ function harness({previewOnly=false, success=true, interactive=false, taskSessio
         return null;
       }}};
   context.window={location:{href:pageUrl},crypto:require('node:crypto').webcrypto,addEventListener(){},__zcodeNative:{onClaimCampaigns:body=>state.deliveries.push(JSON.parse(body)),onClaimCampaignClicked:key=>state.clicks.push(key),
-    onClaimCampaignStatus:(key,message,finished)=>state.statuses.push({key,message,finished})},
+    onClaimCampaignStatus:(key,message,finished,successful,dialogOpen)=>state.statuses.push({key,message,finished,successful,dialogOpen})},
     initAliyunCaptcha:cfg=>{
-      nodes.get('zcode-claim-captcha-trigger').onclick=()=>cfg.success('fixture-verification');
-      cfg.getInstance({destroy(){},startTracelessVerification(){
-        if(interactive)cfg.fail();else cfg.success('fixture-verification');
+      state.captchaConfigs.push(cfg);
+      let trustedClicks=0;
+      nodes.get(cfg.button.slice(1)).onclick=event=>{
+        if(!event.isTrusted)return;
+        trustedClicks++;
+        if(captchaMode==='upgrade'&&trustedClicks===1)cfg.fail({success:true,verifyResult:false,verifyCode:'F001'});
+        else cfg.success('fixture-verification');
+      };
+      if(captchaMode==='init-pending')return;
+      cfg.getInstance({destroyCaptcha(){state.captchaDisposals++;},show(){
+        state.popupShows++;
+        if(captchaMode==='manual')throw Error('traceless first verification');
+        if(captchaMode==='popup')cfg.success('fixture-verification');
       }});
     }};
   vm.runInNewContext(source,context);
   return {state,context,nodes,footerBar,buttons:()=>context.document.querySelectorAll('#zcode-claim-offers button'),
+    captcha:()=>state.captchaConfigs.at(-1),
+    fireTimer(delay){const found=[...timers].find(([,timer])=>timer.delay===delay);assert.ok(found);timers.delete(found[0]);found[1].fn();},
     settle:()=>new Promise(resolve=>setImmediate(resolve)),
     async settleHttp(){for(let i=0;i<100&&state.tokenReads<2;i++)await new Promise(resolve=>setTimeout(resolve,2));
       await new Promise(resolve=>setImmediate(resolve));}};
@@ -95,8 +114,8 @@ test('discovery renders the claim banner in the task-list footer without claimin
   assert.equal(h.state.claims,0);assert.deepEqual(h.state.clicks,[]);assert.deepEqual(h.state.reports,[]);
   assert.equal(h.state.deliveries.length,1);assert.equal(h.buttons().length,1);
   assert.equal(h.nodes.has('zcode-claim-offers'),true);
-  assert.equal(h.footerBar.children[0],h.nodes.get('zcode-claim-status'));
-  assert.equal(h.footerBar.children[1],h.nodes.get('zcode-claim-offers'));
+  assert.equal(h.footerBar.children[0],h.nodes.get('zcode-claim-offers'));
+  assert.equal(h.footerBar.children[1].children[0].tagName,'BUTTON');
   const offer=h.nodes.get('zcode-claim-offers').children[0];
   assert.equal(offer.children[0].textContent,'Fixture offer');
   assert.equal(offer.children[1].textContent,'1 亿 TOKENS');
@@ -107,9 +126,15 @@ test('banner claim uses the same single verification and reports success',async(
   const h=harness();await h.settle();
   h.buttons()[0].onclick({stopPropagation(){}});await h.settle();
   assert.equal(h.state.claims,1);assert.equal(h.state.clicks.length,1);
+  assert.equal(h.state.popupShows,1);assert.equal(h.state.syntheticClicks,0);
   assert.equal(h.state.reports[0].actionType,'confirm');
   assert.equal(h.nodes.has('zcode-claim-offers'),false);
-  assert.equal(h.nodes.get('zcode-claim-status').textContent,'Fixture offer 领取成功');
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'领取成功');
+  assert.equal(h.nodes.get('zcode-claim-dialog-primary').textContent,'完成');
+  assert.equal(h.state.statuses.at(-1).dialogOpen,true);
+  h.nodes.get('zcode-claim-dialog-primary').userClick();
+  assert.equal(h.nodes.has('zcode-claim-dialog'),false);
+  assert.equal(h.state.statuses.at(-1).dialogOpen,false);
 });
 test('an outdated official banner cannot redirect the claim back to the removed RPC',async()=>{
   const h=harness({officialBanner:true});await h.settle();
@@ -156,10 +181,136 @@ test('failed fixture claim remains available and never reports success',async()=
   assert.equal(h.state.statuses.at(-1).finished,true);
   assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();assert.equal(h.state.claims,2);
 });
-test('interactive SDK fallback completes verification before submitting a fixture claim',async()=>{
-  const h=harness({interactive:true});await h.settle();
+test('traceless fallback exposes a real SDK-bound button without synthetic clicks',async()=>{
+  const h=harness({captchaMode:'manual',taskSession:true});await h.settle();
   h.context.window.__zcodeClaims.claim('fixture-account|fixture-campaign|fixture-plan');await h.settle();
+  assert.equal(h.state.claims,0);assert.equal(h.state.syntheticClicks,0);
+  const trigger=h.nodes.get(h.captcha().button.slice(1));
+  assert.equal(trigger.hidden,false);assert.equal(trigger.disabled,false);
+  assert.equal(trigger['data-zcode-inject'],'1');
+  trigger.userClick();await h.settle();
   assert.equal(h.state.claims,1);assert.match(h.state.statuses.at(-1).message,/领取成功/);
+});
+
+test('traceless upgrade callback preserves the SDK instance until the user completes further verification',async()=>{
+  const h=harness({captchaMode:'upgrade'});await h.settle();h.buttons()[0].userClick();await h.settle();
+  const cfg=h.captcha(),trigger=h.nodes.get(cfg.button.slice(1));
+  trigger.userClick();await h.settle();
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'请继续安全验证');
+  assert.equal(trigger.textContent,'继续验证');assert.equal(trigger.disabled,false);
+  assert.equal(h.state.captchaDisposals,0);assert.equal(h.state.captchaConfigs.length,1);assert.equal(h.state.claims,0);
+  assert.equal(h.state.statuses.at(-1).finished,false);assert.equal(h.state.popupShows,2);
+  cfg.fail({success:true,verifyResult:false,verifyCode:'F001'});assert.equal(h.state.popupShows,2);
+  trigger.userClick();await h.settle();
+  assert.equal(h.state.claims,1);assert.equal(h.state.captchaDisposals,1);assert.equal(h.state.syntheticClicks,0);
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'领取成功');
+});
+
+test('incorrect interactive answer F015 leaves the SDK available for its normal refresh and retry',async()=>{
+  const h=harness({captchaMode:'hold'});await h.settle();h.buttons()[0].userClick();await h.settle();
+  const cfg=h.captcha(),trigger=h.nodes.get(cfg.button.slice(1));
+  cfg.fail({Success:true,Result:{VerifyCode:'F015',VerifyResult:false}});await h.settle();
+  assert.equal(h.state.captchaDisposals,0);assert.equal(h.state.popupShows,1);assert.equal(h.state.claims,0);
+  assert.match(h.nodes.get('zcode-claim-dialog-detail').textContent,/操作未通过/);
+  trigger.userClick();await h.settle();assert.equal(h.state.claims,1);
+});
+
+test('a terminal verification denial displays its safe code and never submits a claim',async()=>{
+  const h=harness({captchaMode:'hold'});await h.settle();h.buttons()[0].userClick();await h.settle();
+  h.captcha().fail({success:false,verifyResult:false,verifyCode:'F024',captchaVerifyParam:'secret-fixture'});await h.settle();
+  assert.equal(h.state.claims,0);assert.equal(h.state.captchaDisposals,1);
+  const message=h.nodes.get('zcode-claim-dialog-detail').textContent;
+  assert.match(message,/F024/);assert.doesNotMatch(message,/secret-fixture/);
+  assert.equal(h.nodes.get('zcode-claim-dialog-primary').textContent,'重新领取');
+});
+
+test('verification failure immediately restores the banner and ignores stale callbacks',async()=>{
+  const h=harness({captchaMode:'hold'});await h.settle();
+  h.buttons()[0].userClick();await h.settle();
+  assert.equal(h.buttons()[0].disabled,true);
+  const failed=h.captcha();failed.fail();await h.settle();
+  assert.equal(h.buttons()[0].disabled,false);assert.equal(h.buttons()[0].textContent,'领取');
+  assert.equal(h.nodes.has(failed.button.slice(1)),false);assert.equal(h.state.captchaDisposals,1);
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'验证没有通过');
+  assert.equal(h.nodes.get('zcode-claim-dialog-primary').textContent,'重新领取');
+  assert.equal(h.state.statuses.at(-1).successful,false);
+  h.nodes.get('zcode-claim-dialog-primary').userClick();await h.settle();
+  assert.notEqual(h.captcha().button,failed.button);
+  failed.success('fixture-verification');await h.settle();assert.equal(h.state.claims,0);
+  h.captcha().success('fixture-verification');await h.settle();
+  assert.equal(h.state.claims,1);assert.equal(h.state.statuses.at(-1).successful,true);
+  assert.equal(h.state.captchaDisposals,2);
+});
+
+test('verification timeout clears the instance and permits a new attempt',async()=>{
+  const h=harness({captchaMode:'hold'});await h.settle();const key='fixture-account|fixture-campaign|fixture-plan';
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  assert.equal(h.context.window.__zcodeClaims.claim(key),false);
+  h.fireTimer(120000);await h.settle();
+  assert.match(h.state.statuses.at(-1).message,/验证未完成/);assert.equal(h.state.claims,0);
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'验证超时');
+  assert.equal(h.nodes.get('zcode-claim-dialog-primary').textContent,'重新领取');
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  h.captcha().success('fixture-verification');await h.settle();assert.equal(h.state.claims,1);
+});
+
+test('captcha initialization timeout and late SDK callbacks cannot revive an expired attempt',async()=>{
+  const h=harness({captchaMode:'init-pending'});await h.settle();const key='fixture-account|fixture-campaign|fixture-plan';
+  h.context.window.__zcodeClaims.claim(key);await h.settle();const expired=h.captcha();
+  h.fireTimer(15000);await h.settle();
+  assert.match(h.state.statuses.at(-1).message,/初始化超时/);
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  expired.getInstance({destroyCaptcha(){h.state.captchaDisposals++;},show(){assert.fail('expired captcha shown');}});
+  assert.equal(h.nodes.has('zcode-claim-dialog'),true);assert.equal(h.state.captchaDisposals,1);
+  h.captcha().onError();await h.settle();
+  assert.equal(h.buttons()[0].disabled,false);assert.equal(h.state.claims,0);
+});
+
+test('SDK user dismissal and fallback cancellation allow retry, verification-complete close does not cancel success',async()=>{
+  const h=harness({captchaMode:'hold',taskSession:true});await h.settle();const key='fixture-account|fixture-campaign|fixture-plan';
+  h.context.window.__zcodeClaims.claim(key);await h.settle();h.captcha().onClose('userDismiss');await h.settle();
+  assert.match(h.state.statuses.at(-1).message,/已取消验证/);
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  h.nodes.get('zcode-claim-dialog-secondary').userClick();await h.settle();
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  h.captcha().onClose('verifyComplete');h.captcha().success('fixture-verification');await h.settle();
+  assert.equal(h.state.claims,1);assert.equal(h.state.statuses.at(-1).successful,true);
+});
+
+test('verification configuration timeout releases the claim button',async()=>{
+  const h=harness({configError:'timeout'});await h.settle();h.buttons()[0].userClick();await h.settle();
+  h.fireTimer(15000);await h.settle();
+  assert.match(h.state.statuses.at(-1).message,/配置加载超时/);assert.equal(h.buttons()[0].disabled,false);
+  assert.equal(h.state.claims,0);assert.equal(h.state.captchaConfigs.length,0);
+});
+
+test('cancel during configuration and system back release the centered flow without submitting',async()=>{
+  const h=harness({configError:'timeout'});await h.settle();
+  h.buttons()[0].userClick();await h.settle();
+  assert.equal(h.nodes.get('zcode-claim-dialog')['data-phase'],'loading');
+  assert.equal(h.context.window.__zcodeClaims.handleBack(),true);await h.settle();
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'已取消验证');
+  assert.equal(h.state.claims,0);
+  assert.equal(h.context.window.__zcodeClaims.handleBack(),true);
+  assert.equal(h.nodes.has('zcode-claim-dialog'),false);
+  assert.equal(h.state.statuses.at(-1).dialogOpen,false);
+  assert.equal(h.context.window.__zcodeClaims.handleBack(),false);
+  assert.equal(h.buttons()[0].disabled,false);
+});
+
+test('failed or timed-out SDK loading removes the old script and can be retried',async()=>{
+  const h=harness();await h.settle();const key='fixture-account|fixture-campaign|fixture-plan';
+  const sdk=h.context.window.initAliyunCaptcha;delete h.context.window.initAliyunCaptcha;
+  h.context.window.__zcodeClaims.claim(key);await h.settle();
+  assert.equal(h.context.document.head.children.length,1);
+  h.context.document.head.children[0].onerror();await h.settle();
+  assert.equal(h.context.document.head.children.length,0);
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  h.fireTimer(15000);await h.settle();
+  assert.equal(h.context.document.head.children.length,0);
+  h.context.window.initAliyunCaptcha=sdk;
+  assert.equal(h.context.window.__zcodeClaims.claim(key),true);await h.settle();
+  assert.equal(h.state.claims,1);
 });
 test('older desktop previews keep a claim entry without inventing a server delivery',async()=>{
   const h=harness({previewOnly:true});await h.settle();assert.equal(h.buttons().length,1);
@@ -175,7 +326,7 @@ test('a task conversation delivers native reminders without a task-list banner o
   assert.equal(h.state.deliveries.length,2);assert.equal(h.state.claims,0);
 });
 
-test('native fixture action in a conversation claims once and reports its final result without a status element',async()=>{
+test('native fixture action in a conversation claims once and retains the centered result until dismissed',async()=>{
   const h=harness({taskSession:true});await h.settle();
   const key='fixture-account|fixture-campaign|fixture-plan';
   assert.equal(h.context.window.__zcodeClaims.claim(key),true);
@@ -183,7 +334,10 @@ test('native fixture action in a conversation claims once and reports its final 
   await h.settle();
   assert.equal(h.state.claims,1);assert.deepEqual(h.state.clicks,[key]);
   const final=h.state.statuses.at(-1);
-  assert.equal(final.key,key);assert.equal(final.finished,true);assert.match(final.message,/领取成功/);
+  assert.equal(final.key,key);assert.equal(final.finished,true);assert.equal(final.dialogOpen,true);assert.match(final.message,/领取成功/);
+  assert.equal(h.nodes.get('zcode-claim-dialog-title').textContent,'领取成功');
+  h.nodes.get('zcode-claim-dialog-primary').userClick();
+  assert.equal(h.state.statuses.at(-1).dialogOpen,false);
 });
 
 test('a stale notification cannot claim or acknowledge another offer',async()=>{

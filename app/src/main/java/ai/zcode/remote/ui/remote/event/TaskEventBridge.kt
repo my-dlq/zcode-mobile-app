@@ -17,7 +17,7 @@ class TaskEventBridge(
     private val onEvent: (TaskEventParser.TaskEvent) -> Unit,
     private val onClaimCampaigns: (String) -> Unit = {},
     private val onClaimCampaignClicked: (String) -> Unit = {},
-    private val onClaimCampaignStatus: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    private val onClaimCampaignStatus: (String, Boolean) -> Unit = { _, _ -> },
     /** 任务名缺省时的本地化兜底文案，由调用方按当前语言传入（切语言后重建 Bridge 即可生效）。 */
     private val defaultTaskName: String = "后台任务",
 ) {
@@ -93,9 +93,10 @@ class TaskEventBridge(
     }
 
     @android.webkit.JavascriptInterface
-    fun onClaimCampaignStatus(key: String, message: String, finished: Boolean) {
+    fun onClaimCampaignStatus(key: String, message: String, finished: Boolean, successful: Boolean, dialogOpen: Boolean) {
         if (!enabled || key.length > 2048 || message.length > 4096) return
-        runCatching { parserWorker.execute { if (enabled) onClaimCampaignStatus.invoke(key, message, finished) } }
+        if (!finished && (successful || !dialogOpen)) return
+        runCatching { parserWorker.execute { if (enabled) onClaimCampaignStatus.invoke(key, dialogOpen) } }
     }
 
     @android.webkit.JavascriptInterface
