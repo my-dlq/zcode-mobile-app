@@ -87,18 +87,27 @@
 
             <!-- 状态点与更多操作在同一固定区域，始终保持右侧对齐 -->
             <LinearLayout
-                android:layout_width="56dp"
+                android:layout_width="80dp"
                 android:layout_height="match_parent"
                 android:gravity="center_vertical|end"
                 android:orientation="horizontal">
 
-                <View
-                    android:id="@+id/viewConnectionStatus"
-                    android:layout_width="9dp"
-                    android:layout_height="9dp"
-                    android:layout_marginEnd="12dp"
-                    android:background="@drawable/bg_status_dot"
-                    android:importantForAccessibility="no" />
+                <FrameLayout
+                    android:id="@+id/btnConnectionDetails"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:focusable="true">
+
+                    <View
+                        android:id="@+id/viewConnectionStatus"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_gravity="center_vertical|end"
+                        android:layout_marginEnd="12dp"
+                        android:background="@drawable/bg_status_dot"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
 
                 <ImageButton
                     android:id="@+id/btnMore"

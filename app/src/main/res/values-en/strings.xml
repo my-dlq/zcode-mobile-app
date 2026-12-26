@@ -4,6 +4,29 @@
     <string name="sidebar_collapse">Collapse task sidebar</string>
     <string name="sidebar_expand">Expand task sidebar</string>
     <string name="title_connections">Connections</string>
+    <string name="listener_details">Connection details</string>
+    <string name="listener_close">Close connection details</string>
+    <string name="listener_description">%1$s, %2$s, view connection details</string>
+    <string name="listener_up">Listening</string>
+    <string name="listener_trying">Reconnecting</string>
+    <string name="listener_attempt">Reconnecting · Attempt %1$d</string>
+    <string name="listener_down">Connection interrupted</string>
+    <string name="listener_idle">Not listening</string>
+    <string name="listener_current">Listening to</string>
+    <string name="listener_target">Target device</string>
+    <string name="listener_heartbeat">Last heartbeat</string>
+    <string name="listener_seconds">%1$d s ago</string>
+    <string name="listener_minutes">%1$d min ago</string>
+    <string name="listener_hours">%1$d h ago</string>
+    <string name="listener_permission">System notifications</string>
+    <string name="listener_allowed">Allowed</string>
+    <string name="listener_off">Off</string>
+    <string name="listener_enable">Enable</string>
+    <string name="listener_retry">Reconnect now</string>
+    <string name="listener_switch">Listen to this device</string>
+    <string name="listener_switch_hint">Switching will stop listening to “%1$s”.</string>
+    <string name="listener_empty">—</string>
+    <string name="listener_settings_error">Open system settings to enable notifications</string>
     <string name="hint_drag_to_sort">Long press and drag to reorder</string>
 
     <!-- Home actions -->

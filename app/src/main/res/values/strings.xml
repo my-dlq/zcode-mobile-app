@@ -4,6 +4,29 @@
     <string name="sidebar_collapse">收起任务侧栏</string>
     <string name="sidebar_expand">展开任务侧栏</string>
     <string name="title_connections">连接列表</string>
+    <string name="listener_details">连接详情</string>
+    <string name="listener_close">关闭连接详情</string>
+    <string name="listener_description">%1$s，%2$s，查看连接详情</string>
+    <string name="listener_up">监听正常</string>
+    <string name="listener_trying">正在重连</string>
+    <string name="listener_attempt">正在重连 · 第 %1$d 次尝试</string>
+    <string name="listener_down">连接已中断</string>
+    <string name="listener_idle">未监听</string>
+    <string name="listener_current">当前监听</string>
+    <string name="listener_target">监听目标</string>
+    <string name="listener_heartbeat">最近心跳</string>
+    <string name="listener_seconds">%1$d 秒前</string>
+    <string name="listener_minutes">%1$d 分钟前</string>
+    <string name="listener_hours">%1$d 小时前</string>
+    <string name="listener_permission">系统通知权限</string>
+    <string name="listener_allowed">已允许</string>
+    <string name="listener_off">已关闭</string>
+    <string name="listener_enable">去开启</string>
+    <string name="listener_retry">立即重连</string>
+    <string name="listener_switch">切换到此设备监听</string>
+    <string name="listener_switch_hint">切换后，将停止监听「%1$s」。</string>
+    <string name="listener_empty">—</string>
+    <string name="listener_settings_error">无法打开通知设置，请在系统设置中开启通知</string>
     <string name="hint_drag_to_sort">长按拖动进行排序</string>
     
     <!-- 首页操作 -->

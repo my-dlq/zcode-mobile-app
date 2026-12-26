@@ -21,6 +21,15 @@ class TaskEventBridge(
     /** 任务名缺省时的本地化兜底文案，由调用方按当前语言传入（切语言后重建 Bridge 即可生效）。 */
     private val defaultTaskName: String = "后台任务",
 ) {
+    internal var health = ListenerHealth(sourceId, SystemClock.elapsedRealtime())
+        private set
+
+    /** 隐藏页面自动重建时延续故障计时，旧桥的迟到回调留在旧实例。 */
+    internal fun resumeMonitoring(previous: ListenerHealth, manual: Boolean) {
+        if (previous.sourceId != sourceId) return
+        health = previous.nextPage(SystemClock.elapsedRealtime(), manual)
+    }
+
     @Volatile
     var enabled = true
 
@@ -78,6 +87,7 @@ class TaskEventBridge(
     fun onHeartbeat() {
         if (!enabled) return
         lastHeartbeatAtElapsedMs = SystemClock.elapsedRealtime()
+        health.heartbeat(lastHeartbeatAtElapsedMs)
     }
 
     @android.webkit.JavascriptInterface
@@ -117,6 +127,9 @@ class TaskEventBridge(
         lastConnectionState = snapshot
         if (normalized == ConnectionState.State.UP) {
             lastTrafficAtElapsedMs = snapshot.atElapsedMs
+            health.connected(snapshot.atElapsedMs)
+        } else if (normalized == ConnectionState.State.DOWN) {
+            health.loading(snapshot.atElapsedMs)
         }
         Log.i(
             TAG,

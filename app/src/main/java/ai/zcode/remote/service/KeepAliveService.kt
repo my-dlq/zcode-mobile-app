@@ -17,6 +17,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.util.Log
 import android.webkit.WebSettings
@@ -28,6 +29,8 @@ import ai.zcode.remote.data.repository.AppSettingsRepository
 import ai.zcode.remote.data.repository.ConnectionRepository
 import ai.zcode.remote.ui.remote.RemoteControlActivity
 import ai.zcode.remote.ui.remote.event.EventCaptureScript
+import ai.zcode.remote.ui.remote.event.ListenerHealth
+import ai.zcode.remote.ui.remote.event.ListenerSnapshot
 import ai.zcode.remote.ui.remote.event.TaskEventBridge
 import ai.zcode.remote.ui.remote.event.TaskNotifier
 import ai.zcode.remote.ui.main.MainActivity
@@ -89,6 +92,7 @@ class KeepAliveService : Service() {
                     service.monitorUrl = ""
                     service.monitorName = ""
                     service.monitorSourceId = ""
+                    service.monitorHealth = null
                     if (expectedSourceId.isBlank() && !RemoteControlActivity.hasLiveInstance()) {
                         activityOwnsEventSource = false
                         if (!AppSettingsRepository.getInstance(service).isKeepAliveEnabled()) service.stopSelf()
@@ -111,7 +115,6 @@ class KeepAliveService : Service() {
         private const val EXTRA_SOURCE_ID = "extra_keepalive_source_id"
         private const val TAG = "ZCodeKeepAlive"
         private const val MONITOR_HEALTH_INTERVAL_MS = 30_000L
-        private const val MONITOR_START_TIMEOUT_MS = 20_000L
         private const val MONITOR_DOWN_RETRY_MS = 5_000L
 
         fun keepAlive(
@@ -147,6 +150,7 @@ class KeepAliveService : Service() {
             activityOwnsEventSource = true
             // 等待 onStartCommand 才销毁会让新页面与隐藏连接短暂并存，必须先停止旧源。
             currentService?.disposeEventSource()
+            currentService?.monitorHealth = null
             keepAlive(context, url, name, sourceId)
         }
 
@@ -155,6 +159,32 @@ class KeepAliveService : Service() {
             expectedSourceId = sourceId
             activityOwnsEventSource = false
             keepAlive(context, url, name, sourceId)
+        }
+
+        /** 主线程读取唯一事件源，不因为查看详情创建 WebView。 */
+        internal fun listenerSnapshot(): ListenerSnapshot? {
+            val now = SystemClock.elapsedRealtime()
+            if (activityOwnsEventSource || RemoteControlActivity.hasLiveInstance()) {
+                return RemoteControlActivity.listenerSnapshot(now, ACTIVITY_EVENT_SOURCE_STALE_MS)
+            }
+            val service = currentService ?: return null
+            val health = service.monitorHealth?.takeIf { it.sourceId == service.monitorSourceId } ?: return null
+            val offline = service.getSystemService(ConnectivityManager::class.java)?.activeNetwork == null
+            return health.snapshot(now, MONITOR_HEARTBEAT_TIMEOUT_MS, offline)
+        }
+
+        internal fun listen(context: Context, connection: RemoteConnection) {
+            val sourceId = connection.loginSpace.sourceId
+            if (RemoteControlActivity.retryListener(sourceId)) return
+            val service = currentService
+            if (service != null && !activityOwnsEventSource && !RemoteControlActivity.hasLiveInstance() &&
+                service.monitorSourceId == sourceId
+            ) {
+                service.restartHiddenMonitor(manual = true)
+                return
+            }
+            RemoteControlActivity.releaseListener()
+            releaseEventSource(context, connection.url, connection.name, sourceId)
         }
 
         fun stop(context: Context) {
@@ -166,6 +196,7 @@ class KeepAliveService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     @Volatile private var monitorWebView: WebView? = null
     private var monitorBridge: TaskEventBridge? = null
+    private var monitorHealth: ListenerHealth? = null
     private var monitorCaptureScript: ScriptHandler? = null
     private var monitorUrl: String = ""
     private var monitorName: String = ""
@@ -333,7 +364,7 @@ class KeepAliveService : Service() {
         return connection
     }
 
-    private fun startHiddenMonitor() {
+    private fun startHiddenMonitor(manual: Boolean) {
         // refresh 后主页面仍可能取得所有权；创建前再次防止出现双事件源。
         if (activityOwnsEventSource || RemoteControlActivity.hasLiveInstance()) return
         val connection = syncMonitorConnection() ?: return
@@ -383,10 +414,16 @@ class KeepAliveService : Service() {
                 if (isCurrent()) ai.zcode.remote.ui.remote.event.ClaimCampaignNotifier.acknowledge(this, sourceId, key)
             },
         )
+        monitorHealth?.let { bridge.resumeMonitoring(it, manual) }
+        monitorHealth = bridge.health
         monitorBridge = bridge
         monitorActiveSourceId = sourceId
         webView.addJavascriptInterface(bridge, TaskEventBridge.BRIDGE_NAME)
         webView.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (isCurrent()) bridge.health.loading(SystemClock.elapsedRealtime())
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (!isCurrent()) return
@@ -404,6 +441,7 @@ class KeepAliveService : Service() {
                 // 渲染进程已死，页面连接随之断开。立即销毁旧 WebView，由下一次巡检
                 // 重建——重建前先确认主页面没有重新出现，避免双事件源并存。
                 if (monitorWebView === webView) {
+                    bridge.health.loading(SystemClock.elapsedRealtime())
                     deadMonitorWebView = webView
                     handler.post { if (monitorWebView === webView) disposeEventSource() }
                 }
@@ -430,9 +468,9 @@ class KeepAliveService : Service() {
     }
 
 
-    private fun restartHiddenMonitor() {
+    private fun restartHiddenMonitor(manual: Boolean = false) {
         disposeEventSource()
-        refreshEventSource()
+        refreshEventSource(manual)
     }
 
     private fun disposeEventSource() {
@@ -468,7 +506,7 @@ class KeepAliveService : Service() {
         }
     }
 
-    private fun refreshEventSource() {
+    private fun refreshEventSource(manual: Boolean = false) {
         val repository = connectionRepository
         // 同空间二维码临时参数/名称可变，健康实例不重载；下次重建必须用仓库最新值。
         // 旧代或已删除目标只清理，不通过 connectionId 升代到新的登录空间。
@@ -479,6 +517,7 @@ class KeepAliveService : Service() {
             monitorUrl = ""
             monitorName = ""
             monitorSourceId = ""
+            monitorHealth = null
             return
         }
         if (activityOwnsEventSource || RemoteControlActivity.hasLiveInstance()) {
@@ -513,8 +552,9 @@ class KeepAliveService : Service() {
             return
         }
         disposeEventSource()
-        runCatching { startHiddenMonitor() }
+        runCatching { startHiddenMonitor(manual) }
             .onFailure {
+                monitorHealth = ListenerHealth(desiredSourceId, SystemClock.elapsedRealtime()).apply { failedToStart() }
                 Log.e(TAG, "hidden event monitor start failed", it)
                 disposeEventSource()
             }
@@ -526,7 +566,7 @@ class KeepAliveService : Service() {
         val state = bridge.lastConnectionState
         val now = SystemClock.elapsedRealtime()
         val noTraffic = monitorStartedAtElapsedMs > 0 &&
-            now - monitorStartedAtElapsedMs > MONITOR_START_TIMEOUT_MS &&
+            now - monitorStartedAtElapsedMs > ListenerHealth.START_TIMEOUT_MS &&
             bridge.lastTrafficAtElapsedMs == 0L
         val heartbeatStale = monitorStartedAtElapsedMs > 0 &&
             now - monitorStartedAtElapsedMs > MONITOR_HEARTBEAT_TIMEOUT_MS &&

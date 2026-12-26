@@ -12,7 +12,7 @@ import com.google.gson.reflect.TypeToken
  * 连接仓库：SharedPreferences + Gson 持久化。
  *
  * 多连接并行模型：每个连接独立记录 lastConnectedTime / lastTaskId，
- * 列表页按最近使用时间排序，"已连接"状态由 isConnected 标记（内存态）。
+ * 持久化最近选择的目标，实时监听状态由事件源提供。
  * 进程被杀后通过 lastActiveUrl/lastActiveName/lastActiveTaskId 恢复
  * 最近一次活跃的连接及其任务会话。
  */
@@ -29,7 +29,6 @@ class ConnectionRepository(context: Context) {
         return try {
             val type = object : TypeToken<MutableList<RemoteConnection>>() {}.type
             val list: MutableList<RemoteConnection> = gson.fromJson(json, type) ?: mutableListOf()
-            list.forEach { it.isConnected = it.id == activeConnectionId }
             // 不再按最近连接时间自动排序：顺序由用户手动拖动决定，APP 不自动调整
             list
         } catch (e: Exception) {

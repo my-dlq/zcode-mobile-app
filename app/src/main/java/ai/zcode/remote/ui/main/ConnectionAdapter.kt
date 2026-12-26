@@ -8,6 +8,8 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import ai.zcode.remote.R
+import ai.zcode.remote.ui.remote.event.ListenerSnapshot
+import ai.zcode.remote.ui.remote.event.ListenerStatus
 import ai.zcode.remote.data.model.RemoteConnection
 import ai.zcode.remote.databinding.ItemConnectionBinding
 import java.text.SimpleDateFormat
@@ -20,10 +22,23 @@ class ConnectionAdapter(
     private val onSettingsClick: (RemoteConnection) -> Unit,
     private val onEditClick: (RemoteConnection) -> Unit,
     private val onDeleteClick: (RemoteConnection) -> Unit,
+    private val onDetailsClick: (RemoteConnection) -> Unit,
     private val onLoginClick: (RemoteConnection) -> Unit = {},
     private val onStartDrag: (RecyclerView.ViewHolder) -> Unit = {},
     private val onOrderChanged: (List<String>) -> Unit = {},
 ) : RecyclerView.Adapter<ConnectionAdapter.ViewHolder>() {
+
+    private var listener: ListenerSnapshot? = null
+
+    fun updateListener(next: ListenerSnapshot?) {
+        val old = listener
+        listener = next
+        if (old?.sourceId == next?.sourceId && old?.status == next?.status) return
+        items.forEachIndexed { position, item ->
+            val id = item.loginSpace.sourceId
+            if (id == old?.sourceId || id == next?.sourceId) notifyItemChanged(position, PAYLOAD_STATUS)
+        }
+    }
 
     private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
 
@@ -71,13 +86,14 @@ class ConnectionAdapter(
         holder.bind(items[position], position == items.lastIndex)
     }
 
-    /** 局部刷新：只更新分隔线可见性，避免拖动过程中整项重绑闪烁。 */
+    /** 分隔线和状态点单独刷新，避免拖动过程中整项重绑闪烁。 */
     override fun onBindViewHolder(holder: ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (payloads.isEmpty()) {
             super.onBindViewHolder(holder, position, payloads)
             return
         }
         for (p in payloads) {
+            if (p == PAYLOAD_STATUS) holder.updateStatus(items[position])
             if (p == PAYLOAD_DIVIDER) {
                 holder.updateDivider(position == items.lastIndex)
             }
@@ -88,6 +104,7 @@ class ConnectionAdapter(
 
     companion object {
         /** 拖动过程中只刷新分隔线的 payload 标记。 */
+        private const val PAYLOAD_STATUS = "status"
         private const val PAYLOAD_DIVIDER = "divider_only"
     }
 
@@ -104,12 +121,8 @@ class ConnectionAdapter(
             binding.tvLastConnectedTime.text = formattedTime
             binding.btnSettings.visibility = View.GONE
             binding.btnConnect.visibility = View.GONE
-            binding.viewConnectionStatus.backgroundTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(
-                    binding.root.context,
-                    if (item.isConnected) R.color.status_connected else R.color.status_disconnected
-                )
-            )
+            updateStatus(item)
+            binding.btnConnectionDetails.setOnClickListener { onDetailsClick(item) }
             binding.connectionDivider.visibility = if (isLastItem) View.GONE else View.VISIBLE
 
             binding.root.setOnClickListener {
@@ -129,7 +142,16 @@ class ConnectionAdapter(
             }
         }
 
-        /** 拖动过程中只更新分隔线可见性（不动其它绑定，避免闪烁）。 */
+        fun updateStatus(item: RemoteConnection) {
+            val context = binding.root.context
+            val status = listener?.statusFor(item.loginSpace.sourceId) ?: ListenerStatus.IDLE
+            binding.viewConnectionStatus.backgroundTintList =
+                ColorStateList.valueOf(ContextCompat.getColor(context, status.colorRes))
+            binding.btnConnectionDetails.contentDescription = context.getString(
+                R.string.listener_description, item.name, context.getString(status.labelRes)
+            )
+        }
+
         fun updateDivider(isLastItem: Boolean) {
             binding.connectionDivider.visibility = if (isLastItem) View.GONE else View.VISIBLE
         }
@@ -138,13 +160,18 @@ class ConnectionAdapter(
             val popup = PopupMenu(anchorView.context, anchorView)
             val menu = popup.menu
 
-            menu.add(0, 1, 0, anchorView.context.getString(R.string.action_edit))
-            menu.add(0, 2, 1, anchorView.context.getString(R.string.action_copy_url))
-            menu.add(0, 3, 2, anchorView.context.getString(R.string.action_delete))
-            menu.add(0, 4, 3, anchorView.context.getString(R.string.connection_login_title))
+            menu.add(0, 5, 0, R.string.listener_details)
+            menu.add(0, 1, 1, anchorView.context.getString(R.string.action_edit))
+            menu.add(0, 2, 2, anchorView.context.getString(R.string.action_copy_url))
+            menu.add(0, 3, 3, anchorView.context.getString(R.string.action_delete))
+            menu.add(0, 4, 4, anchorView.context.getString(R.string.connection_login_title))
 
             popup.setOnMenuItemClickListener { menuItem ->
                 when (menuItem.itemId) {
+                    5 -> {
+                        onDetailsClick(item)
+                        true
+                    }
                     4 -> {
                         onLoginClick(item)
                         true

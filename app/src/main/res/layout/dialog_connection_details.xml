@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="10dp"
+        android:paddingBottom="24dp">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:background="@drawable/bg_listener_handle" />
+
+        <LinearLayout style="@style/ListenerMetric">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/listener_details"
+                android:textColor="?attr/zcTextPrimary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/close"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginEnd="-12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/listener_close"
+                android:padding="13dp"
+                android:src="@drawable/ic_close"
+                app:tint="?attr/zcTextSecondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/ListenerMetric"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="18dp">
+
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_device_icon"
+                android:importantForAccessibility="no"
+                android:padding="12dp"
+                android:src="@drawable/ic_computer"
+                app:tint="?attr/zcPrimary" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/deviceName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/zcTextPrimary"
+                    android:textSize="18sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <View
+                        android:id="@+id/statusDot"
+                        android:layout_width="9dp"
+                        android:layout_height="9dp"
+                        android:layout_marginEnd="7dp"
+                        android:background="@drawable/bg_status_dot" />
+                    <TextView
+                        android:id="@+id/status"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:accessibilityLiveRegion="polite"
+                        android:textColor="?attr/zcTextSecondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <View style="@style/ListenerDivider" />
+        <LinearLayout style="@style/ListenerMetric">
+            <TextView
+                android:id="@+id/targetLabel"
+                style="@style/ListenerKey"
+                app:drawableStartCompat="@drawable/ic_computer" />
+            <TextView android:id="@+id/target" style="@style/ListenerValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/ListenerMetric">
+            <TextView
+                style="@style/ListenerKey"
+                android:text="@string/listener_heartbeat"
+                app:drawableStartCompat="@drawable/ic_listener_pulse" />
+            <TextView android:id="@+id/heartbeat" style="@style/ListenerValue" />
+        </LinearLayout>
+        <LinearLayout style="@style/ListenerMetric">
+            <TextView
+                style="@style/ListenerKey"
+                android:text="@string/listener_permission"
+                app:drawableStartCompat="@drawable/ic_listener_bell" />
+            <TextView android:id="@+id/permission" style="@style/ListenerValue" />
+            <Button
+                android:id="@+id/enable"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:text="@string/listener_enable"
+                android:textColor="?attr/zcPrimary" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="?attr/zcTextSecondary"
+            android:textSize="13sp" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:indeterminate="true"
+            app:indicatorColor="@color/status_retrying"
+            app:trackColor="?attr/zcBgSurfaceElevated"
+            app:trackCornerRadius="2dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/action"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="14dp"
+            android:textSize="16sp"
+            app:backgroundTint="?attr/zcPrimary"
+            app:cornerRadius="14dp"
+            app:iconGravity="textStart" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

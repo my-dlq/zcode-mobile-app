@@ -2,7 +2,10 @@
 package ai.zcode.remote.ui.main
 
 import ai.zcode.remote.ui.BaseActivity
+import ai.zcode.remote.service.KeepAliveService
+import ai.zcode.remote.ui.remote.event.ListenerStatus
 
+import android.net.ConnectivityManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -37,6 +40,15 @@ class MainActivity : BaseActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var repository: ConnectionRepository
     private lateinit var adapter: ConnectionAdapter
+    private var devices = emptyList<RemoteConnection>()
+    private var details: ConnectionDetailsDialog? = null
+    private val listenerTick = object : Runnable {
+        override fun run() {
+            refreshListener()
+            binding.root.postDelayed(this, 1000L)
+        }
+    }
+
     private var clipboardUrl: String? = null
     private lateinit var updateFlow: UpdateCheckFlow
     private var mainMenuPopup: PopupWindow? = null
@@ -79,11 +91,20 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::binding.isInitialized) return
         refreshList()
+        details?.refreshPermission()
+        binding.root.postDelayed(listenerTick, 1000L)
         checkClipboardForZCodeUrl()
     }
 
+    override fun onPause() {
+        if (::binding.isInitialized) binding.root.removeCallbacks(listenerTick)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        details?.dismiss()
         if (current === this) current = null
         mainMenuPopup?.dismiss()
         mainMenuPopup = null
@@ -148,6 +169,7 @@ class MainActivity : BaseActivity() {
             onDeleteClick = { connection ->
                 showDeleteConfirmDialog(connection)
             },
+            onDetailsClick = ::showDetails,
             onLoginClick = { connection ->
                 ai.zcode.remote.ui.remote.ConnectionLoginDialog.show(this, connection.id)
             },
@@ -275,9 +297,50 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun refreshListener() {
+        val snapshot = KeepAliveService.listenerSnapshot()
+        val target = devices.firstOrNull { it.loginSpace.sourceId == snapshot?.sourceId }
+        val currentListener = snapshot?.takeIf { target != null }
+        adapter.updateListener(currentListener)
+        val sheet = details ?: return
+        val device = devices.firstOrNull { it.loginSpace.sourceId == sheet.sourceId }
+        if (device == null) {
+            details = null
+            sheet.dismiss()
+        } else {
+            sheet.render(device, target, currentListener)
+        }
+    }
+
+    private fun showDetails(connection: RemoteConnection) {
+        details?.dismiss()
+        val sourceId = connection.loginSpace.sourceId
+        val sheet = ConnectionDetailsDialog(this, sourceId) { shown ->
+            // 弹窗打开期间，可能自动恢复或重置登录。操作前再核对目标和状态。
+            val selected = repository.findBySourceId(sourceId)
+            val latest = KeepAliveService.listenerSnapshot()?.statusFor(sourceId) ?: ListenerStatus.IDLE
+            if (selected != null && latest == shown) {
+                if (getSystemService(ConnectivityManager::class.java)?.activeNetwork == null) {
+                    ToastUtils.show(this, getString(R.string.error_network_generic))
+                } else {
+                    if (latest == ListenerStatus.IDLE) repository.updateLastConnected(selected.id)
+                    KeepAliveService.listen(this, selected)
+                }
+            }
+            refreshList()
+        }
+        details = sheet
+        sheet.setOnDismissListener { if (details === sheet) details = null }
+        sheet.refreshPermission()
+        refreshListener()
+        if (details === sheet) sheet.show()
+    }
+
     private fun refreshList() {
         val list = repository.getAllConnections()
+        devices = list
         adapter.updateData(list)
+        refreshListener()
 
         if (list.isEmpty()) {
             binding.connectionHeader.visibility = View.GONE
