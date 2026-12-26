@@ -16,5 +16,11 @@ data class UpdateInfo(
     val versionName: String,
     val downloadUrl: String,
     val fileSize: Long,
-    val releaseNotes: String
-) : Serializable
+    val releaseNotes: String,
+    /** GitHub Release 资产提供的 SHA-256；旧版本资产可能没有。 */
+    val sha256: String? = null,
+) : Serializable {
+    companion object {
+        val VERSION_PATTERN = Regex("[a-zA-Z0-9._+-]+")
+    }
+}

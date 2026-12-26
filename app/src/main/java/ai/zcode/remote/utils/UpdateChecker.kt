@@ -32,7 +32,8 @@ object UpdateChecker {
     private data class Asset(
         val name: String?,
         @SerializedName("browser_download_url") val downloadUrl: String?,
-        val size: Long = 0
+        val size: Long = 0,
+        val digest: String? = null,
     )
 
     /**
@@ -68,6 +69,7 @@ object UpdateChecker {
             // 只接受当前标签对应的正式产物。宽泛正则与“任一 APK”兜底都会误选 debug 包。
             val assets = release.assets.orEmpty().filterNotNull()
             val version = tag.removePrefix("v").removePrefix("V")
+            if (!version.matches(UpdateInfo.VERSION_PATTERN)) return null
             val apkAsset = assets.firstOrNull { it.name.equals("zcode-mobile-app-v$version.apk", ignoreCase = true) }
                 ?: return null
             val url = apkAsset.downloadUrl?.takeIf { it.isNotBlank() } ?: return null
@@ -77,7 +79,9 @@ object UpdateChecker {
                 versionName = tag.removePrefix("v").removePrefix("V"),
                 downloadUrl = url,
                 fileSize = apkAsset.size,
-                releaseNotes = release.body.orEmpty()
+                releaseNotes = release.body.orEmpty(),
+                sha256 = apkAsset.digest?.takeIf { it.startsWith("sha256:", ignoreCase = true) }
+                    ?.substringAfter(':')
             )
         } catch (e: Exception) {
             null

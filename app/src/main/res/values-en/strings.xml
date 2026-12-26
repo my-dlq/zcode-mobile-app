@@ -276,10 +276,22 @@
     <string name="toast_already_latest">You are on the latest version</string>
     <string name="toast_check_update_failed">Failed to check for updates. Check your network and try again</string>
     <string name="toast_download_failed">Download failed: %1$s</string>
-    <string name="toast_download_completed">Download complete. Launching installer…</string>
+    <string name="update_verifying">Verifying the APK…</string>
+    <string name="update_downloaded">The APK is ready. Continue installation.</string>
+    <string name="update_permission_needed">Your APK is saved. Allow this app to install unknown apps, then return to confirm installation.</string>
+    <string name="update_allow">Allow install</string>
+    <string name="update_continue">Continue install</string>
+    <string name="update_redownload">Download again</string>
+    <string name="update_apk_missing">The saved APK is missing. Download it again.</string>
+    <string name="update_apk_damaged">The APK is incomplete or failed verification. Download it again.</string>
+    <string name="update_apk_wrong_package">This APK is for a different app. Get the correct APK from the official release page.</string>
+    <string name="update_apk_wrong_version">The APK version differs from the requested release. Download it again.</string>
+    <string name="update_apk_downgrade">A newer version is already installed. Check for updates.</string>
+    <string name="update_apk_signature">The signing certificates are incompatible. Get the update from the original installation source.</string>
+    <string name="update_apk_unverified">Could not verify the APK. Download it again and retry.</string>
     <string name="toast_update_ignored">Ignored v%1$s. You will be reminded again after the next release</string>
     <string name="toast_install_redirect_failed">Cannot open install permission settings. Please allow "Install unknown apps" in system settings</string>
-    <string name="toast_install_launch_failed">Cannot launch the installer. Please make sure "Install unknown apps" is allowed</string>
+    <string name="toast_install_launch_failed">Could not open the system installer. The APK is saved. Check installation permission or the system installer and retry.</string>
 
     <!-- About page -->
     <string name="about_title">About</string>

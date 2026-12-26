@@ -276,10 +276,22 @@
     <string name="toast_already_latest">当前已是最新版本</string>
     <string name="toast_check_update_failed">检查更新失败，请检查网络后重试</string>
     <string name="toast_download_failed">下载失败：%1$s</string>
-    <string name="toast_download_completed">下载完成，正在拉起安装…</string>
+    <string name="update_verifying">正在校验安装包…</string>
+    <string name="update_downloaded">安装包已下载，可以继续安装。</string>
+    <string name="update_permission_needed">安装包已保留。请允许本应用安装未知应用，返回后会自动打开系统安装确认页。</string>
+    <string name="update_allow">继续授权</string>
+    <string name="update_continue">继续安装</string>
+    <string name="update_redownload">重新下载</string>
+    <string name="update_apk_missing">找不到已下载的安装包，请重新下载。</string>
+    <string name="update_apk_damaged">安装包不完整或校验失败，请重新下载。</string>
+    <string name="update_apk_wrong_package">安装包与当前应用不匹配，请从官方发布页获取安装包。</string>
+    <string name="update_apk_wrong_version">安装包与目标版本不符，请重新下载。</string>
+    <string name="update_apk_downgrade">已安装的版本更高，请检查新版。</string>
+    <string name="update_apk_signature">安装包与已安装应用的签名不兼容，请从原安装渠道获取更新。</string>
+    <string name="update_apk_unverified">无法验证安装包，请重新下载后再试。</string>
     <string name="toast_update_ignored">已忽略 v%1$s，可在下次发布后重新提醒</string>
     <string name="toast_install_redirect_failed">无法打开安装权限设置页，请到系统设置手动允许「安装未知应用」</string>
-    <string name="toast_install_launch_failed">无法拉起安装器，请确认已允许「安装未知应用」后重试</string>
+    <string name="toast_install_launch_failed">无法打开系统安装器。安装包已保留，请检查安装权限或系统安装器后重试。</string>
 
     <!-- 关于页 -->
     <string name="about_title">关于</string>
