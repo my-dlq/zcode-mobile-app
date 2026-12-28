@@ -20,11 +20,11 @@ class ListenerHealth(val sourceId: String, startedMs: Long) {
     private var attempt = 0
 
     @Synchronized
-    fun nextPage(now: Long, manual: Boolean = false) = ListenerHealth(sourceId, now).also {
+    fun nextPage(now: Long) = ListenerHealth(sourceId, now).also {
         if (connectedAt == null) it.waitingSince = waitingSince
         it.heartbeatMs = heartbeatMs
         it.attempt = attempt
-        it.retry(now, manual)
+        it.retry(now)
     }
 
     /** 自动刷新不能无限延长重连宽限期，也不能继承旧页面的在线状态。 */
@@ -35,10 +35,9 @@ class ListenerHealth(val sourceId: String, startedMs: Long) {
     }
 
     @Synchronized
-    fun retry(now: Long, manual: Boolean = false) {
+    fun retry(now: Long) {
         loading(now)
-        if (manual) waitingSince = now
-        attempt = if (manual) 1 else attempt + 1
+        attempt++
     }
 
     @Synchronized

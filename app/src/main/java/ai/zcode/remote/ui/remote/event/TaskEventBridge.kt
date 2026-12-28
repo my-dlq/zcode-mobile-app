@@ -25,9 +25,9 @@ class TaskEventBridge(
         private set
 
     /** 隐藏页面自动重建时延续故障计时，旧桥的迟到回调留在旧实例。 */
-    internal fun resumeMonitoring(previous: ListenerHealth, manual: Boolean) {
+    internal fun resumeMonitoring(previous: ListenerHealth) {
         if (previous.sourceId != sourceId) return
-        health = previous.nextPage(SystemClock.elapsedRealtime(), manual)
+        health = previous.nextPage(SystemClock.elapsedRealtime())
     }
 
     @Volatile

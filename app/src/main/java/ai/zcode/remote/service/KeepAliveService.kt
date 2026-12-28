@@ -173,20 +173,6 @@ class KeepAliveService : Service() {
             return health.snapshot(now, MONITOR_HEARTBEAT_TIMEOUT_MS, offline)
         }
 
-        internal fun listen(context: Context, connection: RemoteConnection) {
-            val sourceId = connection.loginSpace.sourceId
-            if (RemoteControlActivity.retryListener(sourceId)) return
-            val service = currentService
-            if (service != null && !activityOwnsEventSource && !RemoteControlActivity.hasLiveInstance() &&
-                service.monitorSourceId == sourceId
-            ) {
-                service.restartHiddenMonitor(manual = true)
-                return
-            }
-            RemoteControlActivity.releaseListener()
-            releaseEventSource(context, connection.url, connection.name, sourceId)
-        }
-
         fun stop(context: Context) {
             context.stopService(Intent(context, KeepAliveService::class.java))
         }
@@ -364,7 +350,7 @@ class KeepAliveService : Service() {
         return connection
     }
 
-    private fun startHiddenMonitor(manual: Boolean) {
+    private fun startHiddenMonitor() {
         // refresh 后主页面仍可能取得所有权；创建前再次防止出现双事件源。
         if (activityOwnsEventSource || RemoteControlActivity.hasLiveInstance()) return
         val connection = syncMonitorConnection() ?: return
@@ -414,7 +400,7 @@ class KeepAliveService : Service() {
                 if (isCurrent()) ai.zcode.remote.ui.remote.event.ClaimCampaignNotifier.acknowledge(this, sourceId, key)
             },
         )
-        monitorHealth?.let { bridge.resumeMonitoring(it, manual) }
+        monitorHealth?.let { bridge.resumeMonitoring(it) }
         monitorHealth = bridge.health
         monitorBridge = bridge
         monitorActiveSourceId = sourceId
@@ -468,9 +454,9 @@ class KeepAliveService : Service() {
     }
 
 
-    private fun restartHiddenMonitor(manual: Boolean = false) {
+    private fun restartHiddenMonitor() {
         disposeEventSource()
-        refreshEventSource(manual)
+        refreshEventSource()
     }
 
     private fun disposeEventSource() {
@@ -506,7 +492,7 @@ class KeepAliveService : Service() {
         }
     }
 
-    private fun refreshEventSource(manual: Boolean = false) {
+    private fun refreshEventSource() {
         val repository = connectionRepository
         // 同空间二维码临时参数/名称可变，健康实例不重载；下次重建必须用仓库最新值。
         // 旧代或已删除目标只清理，不通过 connectionId 升代到新的登录空间。
@@ -552,7 +538,7 @@ class KeepAliveService : Service() {
             return
         }
         disposeEventSource()
-        runCatching { startHiddenMonitor(manual) }
+        runCatching { startHiddenMonitor() }
             .onFailure {
                 monitorHealth = ListenerHealth(desiredSourceId, SystemClock.elapsedRealtime()).apply { failedToStart() }
                 Log.e(TAG, "hidden event monitor start failed", it)

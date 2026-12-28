@@ -12,9 +12,11 @@ import ai.zcode.remote.ui.remote.web.ConnectionWebProfile
 
 /** 只说明已知的登录隔离状态，账号身份以远程网页为准，不猜测用户名。 */
 object ConnectionLoginDialog {
+    private fun supportsSeparateLogin() = runCatching { ConnectionWebProfile.isSupported() }.getOrDefault(false)
+
     fun show(context: Context, connectionId: String) {
         val connection = ConnectionRepository.getInstance(context).findById(connectionId) ?: return
-        val supported = runCatching { ConnectionWebProfile.isSupported() }.getOrDefault(false)
+        val supported = supportsSeparateLogin()
         val dialog = AlertDialog.Builder(context)
             .setTitle(R.string.connection_login_title)
             .setMessage(context.getString(
@@ -24,21 +26,26 @@ object ConnectionLoginDialog {
             .setPositiveButton(R.string.login_space_understood, null)
         if (supported) {
             dialog.setNeutralButton(R.string.connection_reset_login) { _, _ ->
-                confirmReset(context, connectionId)
+                confirmReset(context, connection)
             }
         }
         dialog.show()
     }
 
-    private fun confirmReset(context: Context, connectionId: String) {
+    private fun confirmReset(context: Context, connection: RemoteConnection) {
+        if (!supportsSeparateLogin()) {
+            show(context, connection.id)
+            return
+        }
+        val sourceId = connection.loginSpace.sourceId
         AlertDialog.Builder(context)
             .setTitle(R.string.connection_reset_login)
-            .setMessage(R.string.connection_reset_login_confirm)
+            .setMessage(context.getString(R.string.connection_reset_login_confirm, connection.name))
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.connection_reset_login) { _, _ ->
                 val repository = ConnectionRepository.getInstance(context)
-                val old = repository.findById(connectionId) ?: return@setPositiveButton
-                val updated = repository.resetLogin(connectionId) ?: return@setPositiveButton
+                val old = repository.findBySourceId(sourceId) ?: return@setPositiveButton
+                val updated = repository.resetLogin(old.id) ?: return@setPositiveButton
                 stopOldSession(context, old)
                 RemoteControlActivity.start(context, updated.url, updated.name, connectionId = updated.id)
             }

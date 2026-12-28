@@ -5,7 +5,6 @@
     <string name="sidebar_expand">Expand task sidebar</string>
     <string name="title_connections">Connections</string>
     <string name="listener_details">Connection details</string>
-    <string name="listener_close">Close connection details</string>
     <string name="listener_description">%1$s, %2$s, view connection details</string>
     <string name="listener_up">Listening</string>
     <string name="listener_trying">Reconnecting</string>
@@ -21,17 +20,13 @@
     <string name="listener_permission">System notifications</string>
     <string name="listener_allowed">Allowed</string>
     <string name="listener_off">Off</string>
-    <string name="listener_enable">Enable</string>
-    <string name="listener_retry">Reconnect now</string>
-    <string name="listener_switch">Listen to this device</string>
-    <string name="listener_switch_hint">Switching will stop listening to “%1$s”.</string>
     <string name="listener_empty">—</string>
-    <string name="listener_settings_error">Open system settings to enable notifications</string>
     <string name="hint_drag_to_sort">Long press and drag to reorder</string>
 
     <!-- Home actions -->
     <string name="action_scan_qr">Scan to connect</string>
     <string name="action_edit">Edit connection</string>
+    <string name="action_delete_connection">Delete connection</string>
     <string name="action_copy_url">Copy URL</string>
     <string name="toast_url_copied">Connection URL copied</string>
     <string name="action_delete">Delete</string>
@@ -237,8 +232,7 @@
     <string name="hint_name">Device alias (e.g. Office PC)</string>
     <string name="hint_url">Full ZCode remote control URL</string>
     <string name="error_invalid_url">Please enter a valid ZCode remote URL</string>
-    <string name="confirm_delete_title">Confirm deletion</string>
-    <string name="confirm_delete_msg">Delete device "%1$s"?</string>
+    <string name="confirm_delete_msg">Delete the connection “%1$s”?</string>
 
     <!-- QR scan -->
     <string name="scan_title">Scan ZCode remote QR code</string>

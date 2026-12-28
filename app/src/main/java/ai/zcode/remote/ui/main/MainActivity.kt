@@ -3,9 +3,6 @@ package ai.zcode.remote.ui.main
 
 import ai.zcode.remote.ui.BaseActivity
 import ai.zcode.remote.service.KeepAliveService
-import ai.zcode.remote.ui.remote.event.ListenerStatus
-
-import android.net.ConnectivityManager
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -26,6 +23,7 @@ import ai.zcode.remote.data.repository.ConnectionRepository
 import ai.zcode.remote.databinding.ActivityMainBinding
 import ai.zcode.remote.databinding.PopupMainMenuBinding
 import ai.zcode.remote.ui.about.AboutActivity
+import ai.zcode.remote.ui.remote.ConnectionLoginDialog
 import ai.zcode.remote.ui.remote.RemoteControlActivity
 import ai.zcode.remote.ui.scan.QrScanActivity
 import ai.zcode.remote.ui.settings.SettingsActivity
@@ -171,7 +169,7 @@ class MainActivity : BaseActivity() {
             },
             onDetailsClick = ::showDetails,
             onLoginClick = { connection ->
-                ai.zcode.remote.ui.remote.ConnectionLoginDialog.show(this, connection.id)
+                ConnectionLoginDialog.show(this, connection.id)
             },
             onStartDrag = { viewHolder ->
                 itemTouchHelper?.startDrag(viewHolder)
@@ -314,21 +312,7 @@ class MainActivity : BaseActivity() {
 
     private fun showDetails(connection: RemoteConnection) {
         details?.dismiss()
-        val sourceId = connection.loginSpace.sourceId
-        val sheet = ConnectionDetailsDialog(this, sourceId) { shown ->
-            // 弹窗打开期间，可能自动恢复或重置登录。操作前再核对目标和状态。
-            val selected = repository.findBySourceId(sourceId)
-            val latest = KeepAliveService.listenerSnapshot()?.statusFor(sourceId) ?: ListenerStatus.IDLE
-            if (selected != null && latest == shown) {
-                if (getSystemService(ConnectivityManager::class.java)?.activeNetwork == null) {
-                    ToastUtils.show(this, getString(R.string.error_network_generic))
-                } else {
-                    if (latest == ListenerStatus.IDLE) repository.updateLastConnected(selected.id)
-                    KeepAliveService.listen(this, selected)
-                }
-            }
-            refreshList()
-        }
+        val sheet = ConnectionDetailsDialog(this, connection.loginSpace.sourceId)
         details = sheet
         sheet.setOnDismissListener { if (details === sheet) details = null }
         sheet.refreshPermission()
@@ -428,11 +412,11 @@ class MainActivity : BaseActivity() {
 
     private fun showDeleteConfirmDialog(connection: RemoteConnection) {
         AlertDialog.Builder(this)
-            .setTitle(R.string.confirm_delete_title)
+            .setTitle(R.string.action_delete_connection)
             .setMessage(getString(R.string.confirm_delete_msg, connection.name))
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 repository.deleteConnection(connection.id)?.let {
-                    ai.zcode.remote.ui.remote.ConnectionLoginDialog.stopOldSession(this, it)
+                    ConnectionLoginDialog.stopOldSession(this, it)
                 }
                 refreshList()
                 ToastUtils.show(this, getString(R.string.toast_deleted))

@@ -140,12 +140,12 @@ class RemoteControlActivity : BaseActivity() {
     private var lastReconnectAtElapsedMs = 0L
     private val reconnectRunnable = Runnable { reconnect() }
 
-    private fun reconnect(manual: Boolean = false) {
+    private fun reconnect() {
         reconnectScheduled = false
         if (!requireWebPage() || !networkAvailable) return
         reconnectAttempt++
         lastReconnectAtElapsedMs = android.os.SystemClock.elapsedRealtime()
-        eventBridge.health.retry(lastReconnectAtElapsedMs, manual)
+        eventBridge.health.retry(lastReconnectAtElapsedMs)
         android.util.Log.i("ZCodeWeb", "reload for reconnect: attempt=$reconnectAttempt")
         binding.layoutErrorOverlay.visibility = View.GONE
         loadUrl(targetUrl)
@@ -1721,23 +1721,6 @@ class RemoteControlActivity : BaseActivity() {
             if (!page.eventBridgeAlive || page.isFinishing || page.eventSourceHandedOver) return null
             val offline = !page.networkAvailable && page.connectivityManager.activeNetwork == null
             return page.eventBridge.health.snapshot(now, staleMs, offline)
-        }
-
-        internal fun retryListener(sourceId: String): Boolean {
-            val page = current ?: return false
-            if (page.loginSpace?.sourceId != sourceId || !page.requireWebPage()) return false
-            page.cancelReconnect("manual")
-            // 用户主动重试允许仅具备局域网连通性的网络。
-            page.networkAvailable = page.connectivityManager.activeNetwork != null
-            page.reconnectAttempt = 0
-            page.reconnect(manual = true)
-            return true
-        }
-
-        /** 列表选择后台监听时，先释放旧页面，防止旧页面销毁时抢回监听目标。 */
-        internal fun releaseListener() {
-            val page = current ?: return
-            closeConnection(page.connectionId, page.targetUrl)
         }
 
         /** 删除连接时关闭它的页面，禁止 onDestroy 再把已删除目标交回服务。 */

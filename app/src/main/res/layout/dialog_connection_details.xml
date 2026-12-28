@@ -19,27 +19,15 @@
             android:layout_gravity="center_horizontal"
             android:background="@drawable/bg_listener_handle" />
 
-        <LinearLayout style="@style/ListenerMetric">
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/listener_details"
-                android:textColor="?attr/zcTextPrimary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <ImageButton
-                android:id="@+id/close"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="-12dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/listener_close"
-                android:padding="13dp"
-                android:src="@drawable/ic_close"
-                app:tint="?attr/zcTextSecondary" />
-        </LinearLayout>
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:text="@string/listener_details"
+            android:textColor="?attr/zcTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
         <LinearLayout
             style="@style/ListenerMetric"
@@ -115,23 +103,7 @@
                 android:text="@string/listener_permission"
                 app:drawableStartCompat="@drawable/ic_listener_bell" />
             <TextView android:id="@+id/permission" style="@style/ListenerValue" />
-            <Button
-                android:id="@+id/enable"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:text="@string/listener_enable"
-                android:textColor="?attr/zcPrimary" />
         </LinearLayout>
-
-        <TextView
-            android:id="@+id/hint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textColor="?attr/zcTextSecondary"
-            android:textSize="13sp" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/progress"
@@ -142,15 +114,5 @@
             app:indicatorColor="@color/status_retrying"
             app:trackColor="?attr/zcBgSurfaceElevated"
             app:trackCornerRadius="2dp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/action"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="14dp"
-            android:textSize="16sp"
-            app:backgroundTint="?attr/zcPrimary"
-            app:cornerRadius="14dp"
-            app:iconGravity="textStart" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

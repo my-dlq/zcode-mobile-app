@@ -163,8 +163,8 @@ class ConnectionAdapter(
             menu.add(0, 5, 0, R.string.listener_details)
             menu.add(0, 1, 1, anchorView.context.getString(R.string.action_edit))
             menu.add(0, 2, 2, anchorView.context.getString(R.string.action_copy_url))
-            menu.add(0, 3, 3, anchorView.context.getString(R.string.action_delete))
-            menu.add(0, 4, 4, anchorView.context.getString(R.string.connection_login_title))
+            menu.add(0, 3, 3, R.string.action_delete_connection)
+            menu.add(0, 4, 4, R.string.connection_login_title)
 
             popup.setOnMenuItemClickListener { menuItem ->
                 when (menuItem.itemId) {
