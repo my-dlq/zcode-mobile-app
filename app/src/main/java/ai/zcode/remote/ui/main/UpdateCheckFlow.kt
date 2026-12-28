@@ -9,6 +9,7 @@ import ai.zcode.remote.utils.UpdateChecker
 import android.os.Handler
 import android.os.Looper
 import androidx.fragment.app.FragmentActivity
+import java.io.File
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -25,15 +26,33 @@ class UpdateCheckFlow(private val activity: FragmentActivity) {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    private val manager get() = activity.supportFragmentManager
+
+    init {
+        manager.setFragmentResultListener(UpdateDialog.REQUEST_RECHECK, activity) { _, _ ->
+            check(manual = true)
+        }
+    }
+
     fun check(manual: Boolean) {
+        if (manager.isStateSaved || manager.findFragmentByTag(DIALOG_TAG) != null) return
         val updateRepository = UpdateRepository.getInstance(activity)
         if (!manual && !updateRepository.isAutoCheckEnabled()) return
 
         executor.execute {
-            val info = UpdateChecker.checkLatestRelease()
+            val saved = updateRepository.pendingUpdate()
+            val pending = saved?.takeIf { UpdateChecker.compareVersion(BuildConfig.VERSION_NAME, it.versionName) < 0 }
+            if (saved != null && pending == null) {
+                updateRepository.clearPending(saved.versionName)
+                UpdateDownloader.apkFile(File(activity.filesDir, "apk"), saved).delete()
+            }
+            // 已经确认下载的版本在离线时仍可继续，不依赖 GitHub 再次响应。
+            val info = UpdateChecker.checkLatestRelease() ?: pending
             mainHandler.post {
                 // Activity 可能已销毁（异步回调），避免泄漏与崩溃
-                if (activity.isDestroyed || activity.isFinishing) return@post
+                if (activity.isDestroyed || activity.isFinishing || manager.isStateSaved ||
+                    manager.findFragmentByTag(DIALOG_TAG) != null
+                ) return@post
 
                 when {
                     info == null -> {
@@ -52,7 +71,11 @@ class UpdateCheckFlow(private val activity: FragmentActivity) {
     }
 
     private fun showUpdateDialog(info: UpdateInfo) {
-        UpdateDialog.newInstance(info).show(activity.supportFragmentManager, "UpdateDialog")
+        UpdateDialog.newInstance(info).show(manager, DIALOG_TAG)
+    }
+
+    companion object {
+        private const val DIALOG_TAG = "UpdateDialog"
     }
 
     fun shutdown() {

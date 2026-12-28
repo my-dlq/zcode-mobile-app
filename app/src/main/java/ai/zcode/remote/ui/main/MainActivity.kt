@@ -2,7 +2,7 @@
 package ai.zcode.remote.ui.main
 
 import ai.zcode.remote.ui.BaseActivity
-
+import ai.zcode.remote.service.KeepAliveService
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -23,6 +23,7 @@ import ai.zcode.remote.data.repository.ConnectionRepository
 import ai.zcode.remote.databinding.ActivityMainBinding
 import ai.zcode.remote.databinding.PopupMainMenuBinding
 import ai.zcode.remote.ui.about.AboutActivity
+import ai.zcode.remote.ui.remote.ConnectionLoginDialog
 import ai.zcode.remote.ui.remote.RemoteControlActivity
 import ai.zcode.remote.ui.scan.QrScanActivity
 import ai.zcode.remote.ui.settings.SettingsActivity
@@ -37,6 +38,15 @@ class MainActivity : BaseActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var repository: ConnectionRepository
     private lateinit var adapter: ConnectionAdapter
+    private var devices = emptyList<RemoteConnection>()
+    private var details: ConnectionDetailsDialog? = null
+    private val listenerTick = object : Runnable {
+        override fun run() {
+            refreshListener()
+            binding.root.postDelayed(this, 1000L)
+        }
+    }
+
     private var clipboardUrl: String? = null
     private lateinit var updateFlow: UpdateCheckFlow
     private var mainMenuPopup: PopupWindow? = null
@@ -79,11 +89,20 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::binding.isInitialized) return
         refreshList()
+        details?.refreshPermission()
+        binding.root.postDelayed(listenerTick, 1000L)
         checkClipboardForZCodeUrl()
     }
 
+    override fun onPause() {
+        if (::binding.isInitialized) binding.root.removeCallbacks(listenerTick)
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        details?.dismiss()
         if (current === this) current = null
         mainMenuPopup?.dismiss()
         mainMenuPopup = null
@@ -148,8 +167,9 @@ class MainActivity : BaseActivity() {
             onDeleteClick = { connection ->
                 showDeleteConfirmDialog(connection)
             },
+            onDetailsClick = ::showDetails,
             onLoginClick = { connection ->
-                ai.zcode.remote.ui.remote.ConnectionLoginDialog.show(this, connection.id)
+                ConnectionLoginDialog.show(this, connection.id)
             },
             onStartDrag = { viewHolder ->
                 itemTouchHelper?.startDrag(viewHolder)
@@ -275,9 +295,36 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun refreshListener() {
+        val snapshot = KeepAliveService.listenerSnapshot()
+        val target = devices.firstOrNull { it.loginSpace.sourceId == snapshot?.sourceId }
+        val currentListener = snapshot?.takeIf { target != null }
+        adapter.updateListener(currentListener)
+        val sheet = details ?: return
+        val device = devices.firstOrNull { it.loginSpace.sourceId == sheet.sourceId }
+        if (device == null) {
+            details = null
+            sheet.dismiss()
+        } else {
+            sheet.render(device, target, currentListener)
+        }
+    }
+
+    private fun showDetails(connection: RemoteConnection) {
+        details?.dismiss()
+        val sheet = ConnectionDetailsDialog(this, connection.loginSpace.sourceId)
+        details = sheet
+        sheet.setOnDismissListener { if (details === sheet) details = null }
+        sheet.refreshPermission()
+        refreshListener()
+        if (details === sheet) sheet.show()
+    }
+
     private fun refreshList() {
         val list = repository.getAllConnections()
+        devices = list
         adapter.updateData(list)
+        refreshListener()
 
         if (list.isEmpty()) {
             binding.connectionHeader.visibility = View.GONE
@@ -365,11 +412,11 @@ class MainActivity : BaseActivity() {
 
     private fun showDeleteConfirmDialog(connection: RemoteConnection) {
         AlertDialog.Builder(this)
-            .setTitle(R.string.confirm_delete_title)
+            .setTitle(R.string.action_delete_connection)
             .setMessage(getString(R.string.confirm_delete_msg, connection.name))
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 repository.deleteConnection(connection.id)?.let {
-                    ai.zcode.remote.ui.remote.ConnectionLoginDialog.stopOldSession(this, it)
+                    ConnectionLoginDialog.stopOldSession(this, it)
                 }
                 refreshList()
                 ToastUtils.show(this, getString(R.string.toast_deleted))

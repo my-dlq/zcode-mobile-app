@@ -55,6 +55,16 @@
         android:textSize="12sp"
         tools:text="安装包大小：5.2 MB" />
 
+    <TextView
+        android:id="@+id/tvInstallStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="?attr/zcTextPrimary"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <!-- 下载进度区（点击更新后显示） -->
     <LinearLayout
         android:id="@+id/layoutProgress"

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Debug 与正式版包名不同，安装前也需能查询手机上已有的正式版。 -->
+    <queries>
+        <package android:name="ai.zcode.remote" />
+    </queries>
     <application>
         <activity
             android:name="ai.zcode.remote.ui.remote.web.AuthorizationImeFixtureActivity"

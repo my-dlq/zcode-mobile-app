@@ -17,8 +17,4 @@ data class RemoteConnection(
 ) : Serializable {
     val loginSpace: ConnectionLoginSpace
         get() = ConnectionLoginSpace(id, loginGeneration)
-
-    /** 当前进程内的展示状态，不写入 SharedPreferences。 */
-    @Transient
-    var isConnected: Boolean = false
 }

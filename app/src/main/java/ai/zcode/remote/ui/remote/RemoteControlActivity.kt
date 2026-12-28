@@ -46,6 +46,7 @@ import ai.zcode.remote.ui.about.AboutActivity
 import ai.zcode.remote.ui.remote.event.EventCaptureScript
 import ai.zcode.remote.ui.remote.event.ClaimCampaignDialogController
 import ai.zcode.remote.ui.remote.event.ClaimCampaignNotifier
+import ai.zcode.remote.ui.remote.event.ListenerSnapshot
 import ai.zcode.remote.ui.remote.event.TaskEventBridge
 import ai.zcode.remote.ui.remote.event.TaskNotifier
 import ai.zcode.remote.ui.remote.web.ZCodeWebChromeClient
@@ -137,11 +138,14 @@ class RemoteControlActivity : BaseActivity() {
     private var reconnectAttempt = 0
     private var reconnectScheduled = false
     private var lastReconnectAtElapsedMs = 0L
-    private val reconnectRunnable = Runnable {
+    private val reconnectRunnable = Runnable { reconnect() }
+
+    private fun reconnect() {
         reconnectScheduled = false
-        if (!requireWebPage() || !networkAvailable) return@Runnable
+        if (!requireWebPage() || !networkAvailable) return
         reconnectAttempt++
         lastReconnectAtElapsedMs = android.os.SystemClock.elapsedRealtime()
+        eventBridge.health.retry(lastReconnectAtElapsedMs)
         android.util.Log.i("ZCodeWeb", "reload for reconnect: attempt=$reconnectAttempt")
         binding.layoutErrorOverlay.visibility = View.GONE
         loadUrl(targetUrl)
@@ -750,6 +754,7 @@ class RemoteControlActivity : BaseActivity() {
             appContext = applicationContext,
             onPageStart = pageStart@ {
                 if (!isWebPageAvailable()) return@pageStart
+                eventBridge.health.loading(android.os.SystemClock.elapsedRealtime())
                 claimDialogs.pageStarted()
                 // 原页轮询 ready 后会 location.replace；此时收起授权页，露出登录结果。
                 authorizationWindow?.close()
@@ -803,6 +808,7 @@ class RemoteControlActivity : BaseActivity() {
                 workspaceSidebar.onPageUnavailable()
                 binding.progressBar.visibility = View.GONE
                 binding.layoutErrorOverlay.visibility = View.VISIBLE
+                eventBridge.health.loading(android.os.SystemClock.elapsedRealtime())
                 binding.tvErrorDetail.text = description
                 if (networkAvailable) scheduleReconnect("page-error")
             },
@@ -1709,6 +1715,13 @@ class RemoteControlActivity : BaseActivity() {
 
         /** 是否已有远程页存活（供 MainActivity 切回判断/自动恢复去重）。 */
         fun hasLiveInstance(): Boolean = current != null
+
+        internal fun listenerSnapshot(now: Long, staleMs: Long): ListenerSnapshot? {
+            val page = current ?: return null
+            if (!page.eventBridgeAlive || page.isFinishing || page.eventSourceHandedOver) return null
+            val offline = !page.networkAvailable && page.connectivityManager.activeNetwork == null
+            return page.eventBridge.health.snapshot(now, staleMs, offline)
+        }
 
         /** 删除连接时关闭它的页面，禁止 onDestroy 再把已删除目标交回服务。 */
         fun closeConnection(id: String, url: String) {

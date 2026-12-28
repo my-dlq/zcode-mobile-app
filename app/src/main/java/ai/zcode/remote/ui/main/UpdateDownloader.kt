@@ -1,160 +1,140 @@
 package ai.zcode.remote.ui.main
 
-import ai.zcode.remote.R
 import ai.zcode.remote.data.model.UpdateInfo
-import ai.zcode.remote.utils.ToastUtils
+import ai.zcode.remote.data.repository.UpdateRepository
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/**
- * APK 下载器：后台线程流式下载到应用私有目录，进度回调到主线程，
- * 完成后通过 FileProvider 拉起系统安装器。
- *
- * 沿用 QrScanActivity 的 ExecutorService + runOnUiThread 异步模式，零新增依赖。
- */
-class UpdateDownloader(private val context: Context) {
-
-    /** 进度回调：percent 0~100，downloadedBytes/totalBytes 为字节（totalBytes 未知时为 -1） */
+/** 每次准备安装使用一个任务。只有完成校验的文件能成为待安装包。 */
+internal class UpdateDownloader(private val context: Context) {
     fun interface ProgressListener {
         fun onProgress(percent: Int, downloadedBytes: Long, totalBytes: Long)
     }
 
-    private val executor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val repository = UpdateRepository.getInstance(context)
 
-    @Volatile
-    private var cancelled = false
-    private var currentConnection: HttpURLConnection? = null
+    @Volatile private var cancelled = false
+    @Volatile private var connection: HttpURLConnection? = null
 
-    /**
-     * 开始下载。同一时刻只保留一个下载任务（重复调用会取消前一个）。
-     * 完成后回调 onCompleted（主线程），失败/取消回调 onError（主线程）。
-     */
-    fun download(info: UpdateInfo, listener: ProgressListener, onCompleted: (File) -> Unit, onError: (String) -> Unit) {
-        cancelled = false
+    fun prepare(
+        info: UpdateInfo,
+        reuseOnly: Boolean,
+        listener: ProgressListener,
+        onCompleted: (File) -> Unit,
+        onInvalid: (ApkProblem) -> Unit,
+        onError: (String) -> Unit,
+    ) {
         executor.execute {
-            var connection: HttpURLConnection? = null
+            var partial: File? = null
             try {
-                val dir = context.getExternalFilesDir("apk") ?: File(context.filesDir, "apk").apply { mkdirs() }
-                val outputFile = File(dir, "zcode-mobile-app-v${info.versionName}.apk")
-
-                connection = (URL(info.downloadUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = true
+                val dir = File(context.filesDir, "apk").apply { mkdirs() }
+                val target = apkFile(dir, info)
+                val saved = repository.pendingUpdate()
+                val cached = saved?.takeIf { it.versionName == info.versionName }
+                val file = if (cached != null && target.isFile) {
+                    target
+                } else {
+                    if (reuseOnly) {
+                        repository.clearPending(info.versionName)
+                        post { onInvalid(ApkProblem.MISSING) }
+                        return@execute
+                    }
+                    // 未完成的下载与正式包分离，取消或重建时不能覆盖已校验的文件。
+                    val temp = File.createTempFile("update-", ".apk", context.cacheDir)
+                    partial = temp
+                    download(info, temp, listener)
+                    temp
                 }
-                currentConnection = connection
-                val code = connection.responseCode
-                if (code != HttpURLConnection.HTTP_OK) {
-                    postError(onError, "HTTP $code")
+                if (cancelled) return@execute
+                val expected = if (file == target) info.copy(sha256 = info.sha256 ?: cached?.sha256) else info
+                val failure = runCatching { UpdateApkValidator.check(context, file, expected) }
+                    .getOrDefault(ApkProblem.UNVERIFIED)
+                if (cancelled) return@execute
+                if (failure != null) {
+                    if (file == target) {
+                        repository.clearPending(info.versionName)
+                        file.delete()
+                    }
+                    post { onInvalid(failure) }
                     return@execute
                 }
+                val verified = expected.copy(sha256 = expected.sha256 ?: UpdateApkValidator.sha256(file))
+                if (cancelled) return@execute
+                if (file != target && !file.renameTo(target)) {
+                    post { onInvalid(ApkProblem.UNVERIFIED) }
+                    return@execute
+                }
+                repository.savePending(verified)
+                if (saved != null && saved.versionName != info.versionName) apkFile(dir, saved).delete()
+                post { onCompleted(target) }
+            } catch (e: Exception) {
+                post { onError(e.message.orEmpty()) }
+            } finally {
+                partial?.delete()
+            }
+        }
+    }
 
-                val total = connection.contentLengthLong.let { if (it <= 0) info.fileSize else it }
-                var downloaded = 0L
-                var lastReportedPercent = -1
-
-                connection.inputStream.use { input ->
-                    outputFile.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            if (cancelled) {
-                                output.close()
-                                outputFile.delete()
-                                mainHandler.post { onError("cancelled") }
-                                return@execute
-                            }
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            output.write(buffer, 0, read)
-                            downloaded += read
-                            // 只在百分比变化时回调，避免主线程被刷屏
-                            if (total > 0) {
-                                val percent = (downloaded * 100 / total).toInt()
-                                if (percent != lastReportedPercent) {
-                                    lastReportedPercent = percent
-                                    val p = percent
-                                    mainHandler.post { listener.onProgress(p, downloaded, total) }
-                                }
+    private fun download(info: UpdateInfo, file: File, listener: ProgressListener) {
+        val http = (URL(info.downloadUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 30_000
+            instanceFollowRedirects = true
+        }
+        connection = http
+        try {
+            if (cancelled) return
+            val code = http.responseCode
+            if (code != HttpURLConnection.HTTP_OK) throw java.io.IOException("HTTP $code")
+            val total = http.contentLengthLong.takeIf { it > 0 } ?: info.fileSize
+            var downloaded = 0L
+            var lastPercent = -1
+            http.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (!cancelled) {
+                        val count = input.read(buffer)
+                        if (count == -1) break
+                        output.write(buffer, 0, count)
+                        downloaded += count
+                        if (total > 0) {
+                            val percent = (downloaded * 100 / total).coerceAtMost(100).toInt()
+                            if (percent != lastPercent) {
+                                lastPercent = percent
+                                val bytes = downloaded
+                                post { listener.onProgress(percent, bytes, total) }
                             }
                         }
                     }
                 }
-
-                // 校验文件完整性（GitHub 资产有准确 size；contentLength 未知时跳过强校验）
-                if (info.fileSize > 0 && outputFile.length() != info.fileSize) {
-                    outputFile.delete()
-                    postError(onError, "size mismatch")
-                    return@execute
-                }
-
-                mainHandler.post { onCompleted(outputFile) }
-            } catch (e: Exception) {
-                postError(onError, e.message ?: "download error")
-            } finally {
-                currentConnection = null
-                connection?.disconnect()
             }
+        } finally {
+            connection = null
+            http.disconnect()
         }
     }
 
-    /** 取消当前下载，后台任务会在下一个读取循环退出并删除半成品文件 */
-    fun cancel() {
-        cancelled = true
-        currentConnection?.disconnect()
+    private fun post(action: () -> Unit) {
+        mainHandler.post { if (!cancelled) action() }
     }
 
-    /** 释放资源（Activity 销毁时调用） */
     fun shutdown() {
-        cancel()
+        cancelled = true
+        connection?.disconnect()
         executor.shutdownNow()
     }
 
-    /**
-     * 拉起系统安装器。未授予「安装未知应用」权限时先跳转系统设置页，
-     * 用户授权后需回到应用再次点击更新（onActivityResult 闭环成本高，此为简单可靠方案）。
-     *
-     * 注意：debug 包（ai.zcode.remote.debug）安装 release 包（ai.zcode.remote）是
-     * 两个不同包名之间的全新安装，不存在签名冲突，可以正常拉起安装器。
-     */
-    fun installApk(context: Context, apkFile: File) {
-        val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            try {
-                context.startActivity(
-                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-            } catch (e: Exception) {
-                ToastUtils.show(context, context.getString(R.string.toast_install_redirect_failed))
-            }
-            return
+    companion object {
+        internal fun apkFile(directory: File, info: UpdateInfo): File {
+            require(info.versionName.matches(UpdateInfo.VERSION_PATTERN))
+            return File(directory, "zcode-mobile-app-v${info.versionName}.apk")
         }
-
-        try {
-            val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-        } catch (e: Exception) {
-            ToastUtils.show(context, context.getString(R.string.toast_install_launch_failed))
-        }
-    }
-
-    private fun postError(onError: (String) -> Unit, message: String) {
-        mainHandler.post { onError(message) }
     }
 }

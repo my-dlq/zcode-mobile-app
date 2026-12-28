@@ -26,4 +26,11 @@ class UpdateCheckerTest {
     @Test fun `release tag and asset case remain compatible`() {
         assertNotNull(UpdateChecker.parseRelease(release("ZCODE-MOBILE-APP-V0.3.3.APK").replace("v0.3.3\"", "V0.3.3\"")))
     }
+
+    @Test fun releaseDigestFollowsSelectedAsset() {
+        val name = "zcode-mobile-app-v0.3.3.apk"
+        val json = release(name).replace(""" "size":10""".trim(), """ "size":10,"digest":"sha256:abc123" """.trim())
+        assertEquals("abc123", UpdateChecker.parseRelease(json)?.sha256)
+        assertNull(UpdateChecker.parseRelease(release(name))?.sha256)
+    }
 }

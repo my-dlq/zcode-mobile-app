@@ -24,6 +24,7 @@
     <color name="logo_speed_coral">#FF9F8E</color>
     <color name="launcher_icon_background">#0D1827</color>
     <color name="status_connected">#2BCB9B</color>
+    <color name="status_retrying">#FFB547</color>
     <color name="status_disconnected">#7B8DA4</color>
     <color name="fab_bg">#CC192635</color>
 </resources>

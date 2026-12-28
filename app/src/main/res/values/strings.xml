@@ -4,11 +4,29 @@
     <string name="sidebar_collapse">收起任务侧栏</string>
     <string name="sidebar_expand">展开任务侧栏</string>
     <string name="title_connections">连接列表</string>
+    <string name="listener_details">连接详情</string>
+    <string name="listener_description">%1$s，%2$s，查看连接详情</string>
+    <string name="listener_up">监听正常</string>
+    <string name="listener_trying">正在重连</string>
+    <string name="listener_attempt">正在重连 · 第 %1$d 次尝试</string>
+    <string name="listener_down">连接已中断</string>
+    <string name="listener_idle">未监听</string>
+    <string name="listener_current">当前监听</string>
+    <string name="listener_target">监听目标</string>
+    <string name="listener_heartbeat">最近心跳</string>
+    <string name="listener_seconds">%1$d 秒前</string>
+    <string name="listener_minutes">%1$d 分钟前</string>
+    <string name="listener_hours">%1$d 小时前</string>
+    <string name="listener_permission">系统通知权限</string>
+    <string name="listener_allowed">已允许</string>
+    <string name="listener_off">已关闭</string>
+    <string name="listener_empty">—</string>
     <string name="hint_drag_to_sort">长按拖动进行排序</string>
     
     <!-- 首页操作 -->
     <string name="action_scan_qr">扫描连接</string>
     <string name="action_edit">编辑连接</string>
+    <string name="action_delete_connection">删除连接</string>
     <string name="action_copy_url">复制地址</string>
     <string name="toast_url_copied">连接地址已复制</string>
     <string name="action_delete">删除</string>
@@ -214,8 +232,7 @@
     <string name="hint_name">设备备注名称 (例如: 办公室电脑)</string>
     <string name="hint_url">ZCode 远程控制完整 URL</string>
     <string name="error_invalid_url">请输入有效的 ZCode 远程连接 URL</string>
-    <string name="confirm_delete_title">确认删除</string>
-    <string name="confirm_delete_msg">确定要删除设备「%1$s」吗？</string>
+    <string name="confirm_delete_msg">确定要删除连接「%1$s」吗？</string>
 
     <!-- 扫码 -->
     <string name="scan_title">扫描 ZCode 远程二维码</string>
@@ -253,10 +270,22 @@
     <string name="toast_already_latest">当前已是最新版本</string>
     <string name="toast_check_update_failed">检查更新失败，请检查网络后重试</string>
     <string name="toast_download_failed">下载失败：%1$s</string>
-    <string name="toast_download_completed">下载完成，正在拉起安装…</string>
+    <string name="update_verifying">正在校验安装包…</string>
+    <string name="update_downloaded">安装包已下载，可以继续安装。</string>
+    <string name="update_permission_needed">安装包已保留。请允许本应用安装未知应用，返回后会自动打开系统安装确认页。</string>
+    <string name="update_allow">继续授权</string>
+    <string name="update_continue">继续安装</string>
+    <string name="update_redownload">重新下载</string>
+    <string name="update_apk_missing">找不到已下载的安装包，请重新下载。</string>
+    <string name="update_apk_damaged">安装包不完整或校验失败，请重新下载。</string>
+    <string name="update_apk_wrong_package">安装包与当前应用不匹配，请从官方发布页获取安装包。</string>
+    <string name="update_apk_wrong_version">安装包与目标版本不符，请重新下载。</string>
+    <string name="update_apk_downgrade">已安装的版本更高，请检查新版。</string>
+    <string name="update_apk_signature">安装包与已安装应用的签名不兼容，请从原安装渠道获取更新。</string>
+    <string name="update_apk_unverified">无法验证安装包，请重新下载后再试。</string>
     <string name="toast_update_ignored">已忽略 v%1$s，可在下次发布后重新提醒</string>
     <string name="toast_install_redirect_failed">无法打开安装权限设置页，请到系统设置手动允许「安装未知应用」</string>
-    <string name="toast_install_launch_failed">无法拉起安装器，请确认已允许「安装未知应用」后重试</string>
+    <string name="toast_install_launch_failed">无法打开系统安装器。安装包已保留，请检查安装权限或系统安装器后重试。</string>
 
     <!-- 关于页 -->
     <string name="about_title">关于</string>
