@@ -69,6 +69,7 @@
     <string name="menu_address_connect">地址连接</string>
     <string name="menu_settings">设置</string>
     <string name="menu_about">关于</string>
+    <string name="menu_star_project">点亮一颗星</string>
     <string name="menu_zoom_in">放大页面</string>
     <string name="menu_zoom_out">缩小页面</string>
     <string name="menu_zoom_value">页面缩放 %1$d%%</string>
