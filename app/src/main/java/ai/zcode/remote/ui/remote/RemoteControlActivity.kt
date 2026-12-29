@@ -38,6 +38,7 @@ import ai.zcode.remote.data.model.RemoteConnection
 import ai.zcode.remote.data.model.ConnectionLoginSpace
 import ai.zcode.remote.ui.remote.web.ConnectionWebProfile
 import ai.zcode.remote.ui.remote.web.AuthorizationWindowController
+import ai.zcode.remote.ui.remote.web.FilePreviewZoomScript
 import ai.zcode.remote.ui.remote.web.TaskListVisibilityScript
 import ai.zcode.remote.utils.UrlParser
 import ai.zcode.remote.databinding.ActivityRemoteControlBinding
@@ -755,6 +756,7 @@ class RemoteControlActivity : BaseActivity() {
         // 输入框/xterm/Monaco 在豁免名单中保持 user-select:text，粘贴正常。
 
         // 配置 WebViewClient
+        FilePreviewZoomScript.register(webView, appSettings)
         customWebViewClient = ZCodeWebViewClient(
             appContext = applicationContext,
             onPageStart = pageStart@ {

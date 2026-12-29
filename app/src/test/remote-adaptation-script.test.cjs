@@ -135,22 +135,44 @@ test('打开菜单时先关闭菜单，不触发页面返回', () => {
 test('领取流程优先处理系统返回，不退出远程页面', () => {
   assert.deepEqual(backHarness('claim'), { result: 'true', deviceClicks: 0, settingClicks: 0 });
 });
-test('领取和验证码显示期间 FastTouch 不会补发合成点击', () => {
+function fastTouchListener(target, hasDialog = () => false, schedule = fn => fn()) {
   const start=webSource.indexOf("document.addEventListener('touchend', function(e) {",webSource.indexOf('_zcodeFastTouchInstalled'));
   const endMarker='}, { passive: true, capture: true });';
   const end=webSource.indexOf(endMarker,start)+endMarker.length;
-  let dialogOpen=true,listener,scheduled,clicks=0;
-  const target={closest:s=>s.startsWith('button,')?target:null,matches:()=>false,click:()=>clicks++};
+  let listener;
   vm.runInNewContext(webSource.slice(start,end),{
-    document:{getElementById:id=>id==='zcode-claim-dialog'&&dialogOpen?{}:null,addEventListener:(_,fn)=>listener=fn},
+    document:{getElementById:id=>id==='zcode-claim-dialog'&&hasDialog()?{}:null,addEventListener:(_,fn)=>listener=fn},
     touchStartX:0,touchStartY:0,touchStartTime:90,touchTarget:target,lastNativeClickAt:0,
-    Date:{now:()=>100},setTimeout:fn=>scheduled=fn
+    Date:{now:()=>100},setTimeout:schedule
   });
+  return listener;
+}
+test('领取和验证码显示期间 FastTouch 不会补发合成点击', () => {
+  let dialogOpen=true,scheduled,clicks=0;
+  const target={closest:s=>s.startsWith('button,')?target:null,matches:()=>false,click:()=>clicks++};
+  const listener=fastTouchListener(target,()=>dialogOpen,fn=>scheduled=fn);
   const touch={changedTouches:[{clientX:0,clientY:0}]};
   listener(touch);assert.equal(scheduled,undefined);
   dialogOpen=false;listener(touch);assert.equal(typeof scheduled,'function');
   dialogOpen=true;scheduled();assert.equal(clicks,0);
   dialogOpen=false;listener(touch);scheduled();assert.equal(clicks,1);
+});
+test('最近修改和变更卡片的文件名短滑不补发点击，普通菜单仍可点击', () => {
+  for (const scope of ['.composer-status-popover', '[data-slot="collapsible-content"]']) {
+    let file = true, clicks = 0;
+    const target = {
+      closest: s => s.includes(scope) || s.startsWith('button,') ? target : null,
+      querySelector: s => file && s.includes('.truncate.text-foreground') ? {} : null,
+      matches: () => false,
+      click: () => clicks++
+    };
+    const listener = fastTouchListener(target);
+    listener({changedTouches: [{clientX: 23, clientY: 1}]});
+    assert.equal(clicks, 0, scope);
+    file = false;
+    listener({changedTouches: [{clientX: 1, clientY: 1}]});
+    assert.equal(clicks, 1, scope);
+  }
 });
 test('返回优先收起精简统计卡，隐藏的卡片不拦截返回', () => {
   assert.equal(backHarness('compact').result, 'dismiss-popup');

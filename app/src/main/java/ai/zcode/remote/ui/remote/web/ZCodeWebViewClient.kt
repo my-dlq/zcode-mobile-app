@@ -73,6 +73,9 @@ class ZCodeWebViewClient(
         view?.let { injectAntiMisoperation(it) }
         if (url != null && UserScriptPage.matches(url)) {
             view?.evaluateJavascript(StatusbarMobileLayout.script, null)
+            view?.evaluateJavascript(FilePreviewZoomScript.build(
+                appContext.getString(R.string.file_zoom_hint), AppSettingsRepository.getInstance(appContext)
+            ), null)
         }
         // 详情页返回按钮同样在每次页面加载后注入：设置中心内是 SPA 导航，
         // 但长会话/切回工作区等操作可能触发整页加载，注入会随 DOM 重建丢失，
@@ -1216,6 +1219,58 @@ class ZCodeWebViewClient(
                 line-height: 12px !important;
             }
 
+            /* 2026-12-29 vivo 实测：Git 变更卡片和最近修改弹层共用文件组件。名称、目录各自
+               truncate 会按比例缩窄，长目录把文件名挤到只剩两个字。仅让图标和
+               文件文字所在的内层横滚，保留右侧统计和操作按钮的位置。 */
+            :is(.composer-status-popover button[title], [data-slot="collapsible-content"] [role="button"][title])
+                span.inline-flex.max-w-full:has(> .truncate.text-foreground) {
+                display: flex !important;
+                min-width: 0 !important;
+                overflow-x: auto !important;
+                overscroll-behavior-x: contain;
+                scrollbar-width: none;
+                pointer-events: auto !important;
+                gap: 5px !important;
+                line-height: 22px !important;
+                /* 右侧渐隐提示可滑动，末端留出等宽空白，滑到底仍能看清最后一个字符。 */
+                mask-image: linear-gradient(to right, black calc(100% - 10px), transparent);
+                padding-inline-end: 10px;
+            }
+            :is(.composer-status-popover button[title], [data-slot="collapsible-content"] [role="button"][title])
+                span.inline-flex.max-w-full > .truncate {
+                flex: none !important;
+                font-size: 12px !important;
+                white-space: nowrap !important;
+                text-overflow: clip !important;
+            }
+            :is(.composer-status-popover button[title], [data-slot="collapsible-content"] [role="button"][title])
+                span.inline-flex.max-w-full > .truncate.text-foreground-subtlest {
+                font-size: 11px !important;
+                color: var(--color-foreground-subtle) !important;
+            }
+            /* 抵消通用 border-t 内边距及行内按钮穿透，避免点「打开」触发整行审查。 */
+            [data-slot="collapsible-content"] .grid.border-t:has([role="button"][title] .tabular-nums) {
+                padding: 4px !important;
+            }
+            [data-slot="collapsible-content"] [role="button"][title]:has(.tabular-nums) button {
+                pointer-events: auto !important;
+            }
+            /* 变更统计也使用 tabular-nums，不能沿用模型能力标签的 8px 字号。 */
+            :is(button[data-slot="collapsible-trigger"], button[data-slot="popover-trigger"],
+                [data-slot="collapsible-content"] [role="button"][title])
+                span.tabular-nums:has(> :is(.text-diff-added, .text-diff-removed)) {
+                font-size: 11px !important;
+                line-height: 16px !important;
+                height: auto !important;
+                padding: 0 !important;
+                gap: 4px !important;
+                white-space: nowrap !important;
+            }
+            /* 379px 视口下给增删数字让出空间，避免把右侧「活跃中」挤到下一行。 */
+            button[data-slot="popover-trigger"]:has(> .tabular-nums > :is(.text-diff-added, .text-diff-removed)) {
+                padding-inline: 5px !important;
+            }
+
             /* 15. 二级详情与新建/编辑表单小屏幕紧凑化适配。
                设置中心二级表单（新建子智能体、新建 MCP、新建命令等）在手机窄屏下的输入控件与滚动优化：
                - 输入框、下拉框、多行文本域字号统一优化为 13px，高度适度紧凑，防止在窄屏下臃肿；
@@ -1765,6 +1820,8 @@ class ZCodeWebViewClient(
                     }, true);
 
                     document.addEventListener('touchstart', function(e) {
+                        // 第二根手指落下后，不能在松手时补发第一根手指的单击。
+                        if (e.touches.length > 1) touchTarget = null;
                         if (e.touches.length === 1) {
                             var t = e.touches[0];
                             touchStartX = t.clientX;
@@ -1788,6 +1845,10 @@ class ZCodeWebViewClient(
                             if (dx < 35 && dy < 35 && duration < 450) {
                                 // 编辑器、终端与 Diff 差异视图内部由 Monaco / 浏览器原生处理触控，FastTouch 跳过合成避免干扰
                                 if (touchTarget.closest('.monaco-editor, .xterm, [class*="diff"], [data-slot="diff"], pre, code')) return;
+
+                                // 文件名短滑也可能小于 35px，交给浏览器区分横滚和单击。
+                                var fileRow = touchTarget.closest('.composer-status-popover button[title], [data-slot="collapsible-content"] [role="button"][title]');
+                                if (fileRow && fileRow.querySelector('span.inline-flex.max-w-full > .truncate.text-foreground')) return;
 
                                 // 状态条的开关和卡片由脚本处理原生点击，避免额外合成导致切换两次。
                                 if (touchTarget.closest('.zusage-panel, .zusage-root, .zusage-tip-root, .zu-more-panel, .zu-tsb, ' +

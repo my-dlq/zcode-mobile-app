@@ -149,6 +149,19 @@ class AppSettingsRepository(context: Context) {
         prefs.edit().putInt(KEY_PAGE_ZOOM, percent.coerceIn(PAGE_ZOOM_MIN, PAGE_ZOOM_MAX)).apply()
     }
 
+    // 只记住引导进度，字号由各自的文件预览管理。
+    fun hasLearnedFileZoom() = prefs.getBoolean(KEY_FILE_ZOOM_LEARNED, false)
+
+    fun lastFileZoomHintAt() = prefs.getLong(KEY_FILE_ZOOM_HINT_AT, 0L)
+
+    fun markFileZoomHintShown() {
+        prefs.edit().putLong(KEY_FILE_ZOOM_HINT_AT, System.currentTimeMillis()).apply()
+    }
+
+    fun markFileZoomLearned() {
+        prefs.edit().putBoolean(KEY_FILE_ZOOM_LEARNED, true).remove(KEY_FILE_ZOOM_HINT_AT).apply()
+    }
+
     /**
      * 「当前设备上的工作区和任务」页（dashboard）用哪套界面：
      * - [DashboardMode.NATIVE]：远程页面原样呈现（默认）；
@@ -335,6 +348,8 @@ class AppSettingsRepository(context: Context) {
         private const val KEY_NOTIF_FAILED = "key_notif_failed"
         private const val KEY_TASK_REMINDER_ALERTS_ENABLED = "task_reminder_alerts_enabled"
         private const val KEY_PAGE_ZOOM = "key_page_zoom"
+        private const val KEY_FILE_ZOOM_LEARNED = "key_file_zoom_learned"
+        private const val KEY_FILE_ZOOM_HINT_AT = "key_file_zoom_hint_at"
         private const val KEY_DASHBOARD_MODE = "key_dashboard_mode"
         private const val KEY_APP_LANGUAGE = "key_app_language"
 
