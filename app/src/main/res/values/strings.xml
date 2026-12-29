@@ -73,6 +73,7 @@
     <string name="menu_zoom_in">放大页面</string>
     <string name="menu_zoom_out">缩小页面</string>
     <string name="menu_zoom_value">页面缩放 %1$d%%</string>
+    <string name="file_zoom_hint">再次双指缩放，即可调整字号</string>
     <string name="menu_enter_fullscreen">进入全屏</string>
     <string name="menu_exit_fullscreen">退出全屏</string>
     <string name="menu_hide_topbar">隐藏顶部栏</string>
