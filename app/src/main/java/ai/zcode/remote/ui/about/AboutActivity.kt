@@ -7,10 +7,9 @@ import ai.zcode.remote.BuildConfig
 import ai.zcode.remote.R
 import ai.zcode.remote.databinding.ActivityAboutBinding
 import ai.zcode.remote.ui.main.UpdateCheckFlow
-import ai.zcode.remote.utils.ToastUtils
+import ai.zcode.remote.utils.GitHubProject
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 
 /**
@@ -40,13 +39,7 @@ class AboutActivity : BaseActivity() {
             updateFlow.check(manual = true)
         }
 
-        binding.rowGithub.setOnClickListener {
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_URL)))
-            } catch (e: Exception) {
-                ToastUtils.show(this, getString(R.string.toast_no_browser))
-            }
-        }
+        binding.rowGithub.setOnClickListener { GitHubProject.open(this) }
     }
 
     override fun onDestroy() {
@@ -55,8 +48,6 @@ class AboutActivity : BaseActivity() {
     }
 
     companion object {
-        private const val GITHUB_URL = "https://github.com/my-dlq/zcode-mobile-app"
-
         fun start(context: Context) {
             context.startActivity(Intent(context, AboutActivity::class.java))
         }

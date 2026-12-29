@@ -18,7 +18,7 @@ import java.net.URL
  */
 object UpdateChecker {
 
-    private const val RELEASE_API_URL = "https://api.github.com/repos/my-dlq/zcode-mobile-app/releases/latest"
+    private const val RELEASE_API_URL = GitHubProject.URL_API + "/releases/latest"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
 
@@ -106,6 +106,6 @@ object UpdateChecker {
     }
 
     /** 构建 Release 页面地址（备用跳转入口） */
-    fun releasePageUrl(): String = "https://github.com/my-dlq/zcode-mobile-app/releases/latest"
+    fun releasePageUrl(): String = GitHubProject.URL_WEB + "/releases/latest"
 
 }

@@ -53,6 +53,7 @@ import ai.zcode.remote.ui.remote.web.ZCodeWebChromeClient
 import ai.zcode.remote.ui.remote.web.ZCodeWebViewClient
 import ai.zcode.remote.ui.remote.web.UserScriptInjection
 import ai.zcode.remote.ui.settings.SettingsActivity
+import ai.zcode.remote.utils.GitHubProject
 import ai.zcode.remote.utils.ImmersiveHelper
 import ai.zcode.remote.utils.ToastUtils
 import android.os.Handler
@@ -661,6 +662,10 @@ class RemoteControlActivity : BaseActivity() {
         menuBinding.menuItemAbout.setOnClickListener {
             popup.dismiss()
             AboutActivity.start(this)
+        }
+        menuBinding.menuItemStar.setOnClickListener {
+            popup.dismiss()
+            GitHubProject.open(this)
         }
 
         mainMenuPopup = popup
